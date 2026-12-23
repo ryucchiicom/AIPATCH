@@ -1378,7 +1378,7 @@
       }
       origInfo.classList.remove("empty");
       updateOrigDropLabel();
-      updateApplyButtonState();
+      clearPatch();
 
       if (!useResultAsOrigBtn.dataset.originalText) {
         useResultAsOrigBtn.dataset.originalText = useResultAsOrigBtn.textContent;
