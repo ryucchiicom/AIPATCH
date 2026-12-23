@@ -350,6 +350,7 @@
       user-select: none;
     }
 
+    /* ヘッダー右側ボタングループ・情報ボタン */
     .header-actions {
       display: flex;
       align-items: center;
@@ -360,10 +361,10 @@
       width: 40px;
       height: 40px;
       padding: 0;
+      border-radius: 999px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 50%;
       font-size: 1.15rem;
       font-weight: 700;
       line-height: 1;
@@ -386,7 +387,7 @@
       display: none;
     }
 
-    .modal-dialog {
+    .modal-panel {
       width: 100%;
       max-width: 680px;
       max-height: 88vh;
@@ -394,23 +395,23 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
 
     .modal-header {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 12px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
       margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
     }
 
     .modal-header h2 {
       margin: 0;
-      font-size: 1.15rem;
+      font-size: 1.12rem;
     }
 
     .modal-section {
@@ -426,20 +427,20 @@
     .modal-section p {
       margin: 0 0 8px;
       font-size: 0.87rem;
-      color: var(--text);
+      color: #cbd5e1;
     }
 
-    .modal-list {
+    .feature-list {
       margin: 0;
       padding-left: 18px;
       display: flex;
       flex-direction: column;
       gap: 6px;
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       color: #cbd5e1;
     }
 
-    .modal-list strong {
+    .feature-list strong {
       color: var(--text);
     }
 
@@ -448,13 +449,14 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
+      margin-top: 10px;
     }
 
     .export-choices {
-      margin-top: 12px;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 10px;
+      margin-top: 12px;
     }
 
     .export-choice-btn {
@@ -462,15 +464,17 @@
       padding: 12px;
       background: #1e293b;
       border: 1px solid var(--border);
+      border-radius: 8px;
       color: var(--text);
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-height: auto;
     }
 
     .export-choice-btn:hover {
       border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
+      background: rgba(56, 189, 248, 0.1);
     }
 
     .export-choice-title {
@@ -480,12 +484,11 @@
     }
 
     .export-choice-desc {
-      font-size: 0.77rem;
+      font-size: 0.78rem;
       font-weight: 400;
       color: var(--muted);
       line-height: 1.4;
     }
-
     .hidden {
       display: none;
     }
@@ -560,48 +563,52 @@
         </details>
       </div>
     </div>
-  </div>
-
-  <!-- ツール情報＆エンジンJSダウンロードモーダル -->
+  <!-- 情報・JSダウンロードモーダル -->
   <div id="infoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
-    <div class="modal-dialog">
+    <div class="modal-panel">
       <div class="modal-header">
         <h2 id="infoModalTitle">AIPATCH 差分適用ツールについて</h2>
-        <button id="closeInfoBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+        <button id="closeInfoModalBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
       </div>
 
       <div class="modal-section">
-        <h3>最大のメリット：生成上限の突破＆圧倒的な速度向上</h3>
-        <p>AIにコード全文を毎回出力させると、出力上限（トークン制限）で途中切れしたり、待ち時間が長くなったりします。AIPATCHは<strong>変更箇所（差分）だけを出力してローカルで合成</strong>するため、長大なファイルでも上限を気にせず高速・低コストに更新できます。</p>
-      </div>
-
-      <div class="modal-section">
-        <h3>AIのクセを潰し切った独自仕様と安全設計</h3>
-        <ul class="modal-list">
-          <li><strong>壊れにくい独自タグ（&lt;#...#&gt;）</strong>：行番号ズレやJSONのエスケープ地獄を回避し、タグ内の余計なスペースも自動許容します。</li>
-          <li><strong>安全な複数一括処理（:N）</strong>：同じ箇所をまとめて変える際は一致数を事前照合し、意図しない巻き込み編集を防ぎます。</li>
-          <li><strong>自動ストップ＆インデント補正</strong>：未一致や重複があればダウンロードを止めて破損を防止。行頭空白のズレは自動補正し、改行コード（CRLF/LF）も維持します。</li>
-          <li><strong>ピンポイント差し戻し</strong>：失敗したパッチ枠ごとに「このエラーをコピー」でき、該当箇所だけを最短でAIに修正させられます。</li>
-          <li><strong>1画面で完結するワークフロー</strong>：結果の連続適用、設定の自動保存、元コードのみのコピー機能まで外部ライブラリゼロの単一HTMLに集約しています。</li>
+        <h3>なぜ「差分適用」を使うのか？（最大のメリット）</h3>
+        <ul class="feature-list">
+          <li><strong>AIの出力上限を突破：</strong>ファイル全体を毎回書き直させないため、数千行の大きなコードでも途中で途切れずに編集できます。</li>
+          <li><strong>生成速度とコストの大幅改善：</strong>変更箇所だけを出力させるため、待ち時間が劇的に短くなり、トークン消費も最小限に抑えられます。</li>
+          <li><strong>関係ない箇所の破壊を防止：</strong>指定した場所以外には一切触れないため、AIが勝手に既存機能を消してしまう事故を防ぎます。</li>
         </ul>
       </div>
 
-      <div class="modal-section export-box">
-        <h3>パッチ適用エンジン（JS）を自由に使う</h3>
-        <p>このツールの差分適用プログラムはブラウザ依存ゼロの純粋なJavaScriptです。誰でもダウンロードして、自分のアプリ・自動化スクリプト・iOSショートカットなどに自由に組み込んで動かせます。</p>
-        <button id="toggleExportChoicesBtn" class="btn-primary" type="button">適用用JSをダウンロード</button>
-        <div id="exportChoices" class="export-choices hidden">
-          <button id="downloadJs2FilesBtn" class="export-choice-btn" type="button">
-            <span class="export-choice-title">通常2ファイル形式（汎用JS）</span>
-            <span class="export-choice-desc">元テキストと差分テキストの2引数を受け取る標準形式。Node.js / GAS / Webアプリ向け。</span>
-          </button>
-          <button id="downloadJs1FileBtn" class="export-choice-btn" type="button">
-            <span class="export-choice-title">1ファイル詰め込み方式（ショートカット向け）</span>
-            <span class="export-choice-desc">区切り線（&lt;&lt;&lt;__AIPATCH_DIFF__&gt;&gt;&gt;）で1テキストに連結して渡す形式。iOSショートカット（Actions等）向け。</span>
-          </button>
+      <div class="modal-section">
+        <h3>AIの「クセ」を潰し切ったこだわり設計</h3>
+        <ul class="feature-list">
+          <li><strong>誤記に強い独自タグ（&lt;#...#&gt;）：</strong>行番号ズレやJSONのエスケープ地獄を避けるブロック方式を採用。タグ内に余計なスペースが入っても壊れない寛容なパーサーを搭載しています。</li>
+          <li><strong>安全装置付きの複数一括置換（:N）：</strong>同じ箇所をまとめて変える際は一致数を宣言させ、実際の一致数と照合してから適用するため、意図しない巻き込み編集が起きません。</li>
+          <li><strong>破損防止＆ピンポイント差し戻し：</strong>1件でも未一致があれば自動ダウンロードを停止。エラー枠ごとの「このエラーをコピー」で、該当箇所だけを最短でAIに直させられます。</li>
+          <li><strong>1画面で完結する快適UX：</strong>インデントの微妙なズレ自動補正、元ファイルの改行コード（CRLF/LF）維持、連続パッチ適用、外部ライブラリゼロの単一HTMLで動作します。</li>
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3>適用エンジン（JavaScript）の自由な利用・ダウンロード</h3>
+        <p>このサイトのパッチ解析・適用エンジンは外部ライブラリ不使用の純粋なJavaScriptで書かれています。誰でもダウンロードして、iOSショートカット（Actions等）やNode.js、自作ツールなど好きな環境で自由に組み込んで動かせます。</p>
+        <div class="export-box">
+          <button id="toggleExportChoicesBtn" class="btn-primary" type="button">適用用JSプログラムをダウンロード</button>
+          <div id="exportChoices" class="export-choices hidden">
+            <button id="downloadSingleInputJsBtn" class="export-choice-btn" type="button">
+              <span class="export-choice-title">1ファイル詰め込み方式（.js）</span>
+              <span class="export-choice-desc">iOSショートカット（ActionsのTransform Text with JavaScript等）向け。区切り文字で結合した1テキストから適用結果を返します。</span>
+            </button>
+            <button id="downloadDualInputJsBtn" class="export-choice-btn" type="button">
+              <span class="export-choice-title">通常2ファイル形式（.js）</span>
+              <span class="export-choice-desc">Node.js・Webアプリ・GAS向け。applyAIPatch(元テキスト, 差分テキスト) 関数としてそのまま呼び出せます。</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
+  </div>
   </div>
 
   <script>
@@ -1652,25 +1659,24 @@
       }
     });
 
-    // 情報モーダル＆スタンドアロンJSダウンロード処理
+    // 情報モーダル＆JSダウンロード機能
     const infoBtn = $("infoBtn");
     const infoModal = $("infoModal");
-    const closeInfoBtn = $("closeInfoBtn");
+    const closeInfoModalBtn = $("closeInfoModalBtn");
     const toggleExportChoicesBtn = $("toggleExportChoicesBtn");
     const exportChoices = $("exportChoices");
-    const downloadJs2FilesBtn = $("downloadJs2FilesBtn");
-    const downloadJs1FileBtn = $("downloadJs1FileBtn");
+    const downloadSingleInputJsBtn = $("downloadSingleInputJsBtn");
+    const downloadDualInputJsBtn = $("downloadDualInputJsBtn");
 
     function closeInfoModal() {
       infoModal.classList.add("hidden");
-      exportChoices.classList.add("hidden");
     }
 
     infoBtn.addEventListener("click", () => {
       infoModal.classList.remove("hidden");
     });
 
-    closeInfoBtn.addEventListener("click", closeInfoModal);
+    closeInfoModalBtn.addEventListener("click", closeInfoModal);
 
     infoModal.addEventListener("click", (e) => {
       if (e.target === infoModal) {
@@ -1689,122 +1695,128 @@
     });
 
     /**
-     * 本体のコア関数からスタンドアロン動作するJSコード文字列を生成する
-     * @param {"two_args" | "one_file"} mode 出力形式
+     * スタンドアロン動作するAIPATCH適用コアJS文字列を生成する
+     * @param {"single"|"dual"} mode 1ファイル詰め込み方式 / 通常2ファイル形式
      * @returns {string}
      */
-    function buildStandaloneEngineJs(mode) {
+    function buildStandalonePatcherJs(mode) {
       const coreCode = [
         parsePatches.toString(),
-        "",
         findAllExact.toString(),
-        "",
         findAllTrimmedLines.toString(),
-        "",
         applySinglePatch.toString(),
-        "",
-        "function applyAIPatch(originalText, patchText, options = {}) {",
-        "  const allowFuzzy = options.allowFuzzy !== false;",
-        "  const useCRLF = /\\r\\n/.test(originalText);",
-        "  let working = originalText.replace(/\\r\\n/g, \"\\n\").replace(/\\r/g, \"\\n\");",
-        "  const { patches, parseErrors } = parsePatches(patchText);",
-        "  const errors = parseErrors.map((e) => e.ja);",
-        "  let okCount = 0;",
-        "  let renamedFilename = \"\";",
-        "  for (const patch of patches) {",
-        "    if (patch.type === \"RENAME\") {",
-        "      const candidate = patch.contentLines.map((l) => l.trim()).filter((l) => l.length > 0)[0] || \"\";",
-        "      if (!candidate || /[\\\\/:*?\"<>|]/.test(candidate)) {",
-        "        errors.push(`#${patch.id} [RENAME]: ファイル名が不正です`);",
-        "      } else {",
-        "        renamedFilename = candidate;",
-        "        okCount++;",
-        "      }",
-        "      continue;",
-        "    }",
-        "    const res = applySinglePatch(working, patch, allowFuzzy);",
-        "    if (res.ok) {",
-        "      working = res.text;",
-        "      okCount++;",
-        "    } else {",
-        "      errors.push(`#${patch.id} [${patch.type}]: ${res.message}`);",
-        "    }",
-        "  }",
-        "  const resultText = useCRLF ? working.replace(/\\n/g, \"\\r\\n\") : working;",
-        "  return { ok: errors.length === 0, text: resultText, renamedFilename, okCount, errors };",
-        "}"
-      ].join("\n");
+        `function applyAIPatch(originalText, patchText, options) {
+  const allowFuzzy = !options || options.allowFuzzy !== false;
+  const useCRLF = /\\r\\n/.test(originalText);
+  let working = String(originalText).replace(/\\r\\n/g, "\\n").replace(/\\r/g, "\\n");
+  const { patches, parseErrors } = parsePatches(String(patchText || ""));
+  const errors = parseErrors.map((e) => e.ja);
+  let renamedFilename = "";
+  let okCount = 0;
 
-      if (mode === "two_args") {
+  for (const patch of patches) {
+    if (patch.type === "RENAME") {
+      const candidate = patch.contentLines.map((l) => l.trim()).filter((l) => l.length > 0)[0] || "";
+      if (!candidate || /[\\\\/:*?"<>|]/.test(candidate)) {
+        errors.push(\`Patch #\${patch.id} (RENAME): ファイル名が不正です\`);
+      } else {
+        renamedFilename = candidate;
+        okCount++;
+      }
+      continue;
+    }
+    const res = applySinglePatch(working, patch, allowFuzzy);
+    if (res.ok) {
+      working = res.text;
+      okCount++;
+    } else {
+      errors.push(\`Patch #\${patch.id} (\${patch.type}): \${res.message}\`);
+    }
+  }
+
+  const output = useCRLF ? working.replace(/\\n/g, "\\r\\n") : working;
+  return { ok: errors.length === 0, output, okCount, errors, renamedFilename };
+}`
+      ].join("\n\n");
+
+      if (mode === "single") {
         return [
           "/**",
-          " * AIPATCH v1 差分適用エンジン（通常2ファイル形式）",
-          " * 使い方: const res = applyAIPatch(originalText, patchText, { allowFuzzy: true });",
-          " * 戻り値: { ok, text, renamedFilename, okCount, errors }",
+          " * AIPATCH v1 適用スクリプト（1ファイル詰め込み方式 / iOSショートカット・Actions等向け）",
+          " * ",
+          " * 【使い方】",
+          " * 入力テキストを以下の形式で連結して渡してください：",
+          " * <<<__AIPATCH_ORIG__>>>",
+          " * （元ファイルの中身）",
+          " * <<<__AIPATCH_DIFF__>>>",
+          " * （差分ファイルの中身）",
           " */",
           "",
           coreCode,
           "",
-          "if (typeof module !== \"undefined\" && module.exports) {",
-          "  module.exports = { applyAIPatch, parsePatches, applySinglePatch };",
-          "}"
+          "function runSingleInputAIPatch(combinedText, allowFuzzy = true) {",
+          "  const ORIG_MARKER = '<<<__AIPATCH_ORIG__>>>';",
+          "  const DIFF_MARKER = '<<<__AIPATCH_DIFF__>>>';",
+          "  const raw = String(combinedText || '');",
+          "  const diffIdx = raw.indexOf(DIFF_MARKER);",
+          "  if (diffIdx === -1) {",
+          "    throw new Error('区切り文字 <<<__AIPATCH_DIFF__>>> が見つかりませんでした。');",
+          "  }",
+          "  let origPart = raw.slice(0, diffIdx);",
+          "  const origIdx = origPart.indexOf(ORIG_MARKER);",
+          "  if (origIdx !== -1) {",
+          "    origPart = origPart.slice(origIdx + ORIG_MARKER.length).replace(/^\\r?\\n/, '');",
+          "  }",
+          "  origPart = origPart.replace(/\\r?\\n$/, '');",
+          "  const diffPart = raw.slice(diffIdx + DIFF_MARKER.length).replace(/^\\r?\\n/, '');",
+          "  const result = applyAIPatch(origPart, diffPart, { allowFuzzy });",
+          "  if (!result.ok) {",
+          "    return '【AIPATCH エラー】\\n' + result.errors.join('\\n');",
+          "  }",
+          "  return result.output;",
+          "}",
+          "",
+          "// Actionsアプリ（Transform Text with JavaScript）等で `text` 変数が渡される場合は自動で実行",
+          "if (typeof text !== 'undefined') {",
+          "  runSingleInputAIPatch(text);",
+          "}",
+          ""
         ].join("\n");
       }
 
       return [
         "/**",
-        " * AIPATCH v1 差分適用エンジン（1ファイル詰め込み方式 / iOSショートカット Actions向け）",
-        " *",
-        " * 【ショートカット側の入力テキスト形式】",
-        " * <<<__AIPATCH_ORIG__>>>",
-        " * (元ファイルの中身)",
-        " * <<<__AIPATCH_DIFF__>>>",
-        " * (差分ファイルの中身)",
-        " *",
-        " * ※ Actionsの「Transform Text with JavaScript」では入力変数 `text` を受け取り、",
-        " *   末尾の関数呼び出し結果がそのまま出力されます。",
+        " * AIPATCH v1 適用コアモジュール（通常2ファイル形式 / Node.js・Web・GAS等向け）",
+        " * ",
+        " * 【使い方】",
+        " * const res = applyAIPatch(originalText, patchText, { allowFuzzy: true });",
+        " * if (res.ok) { console.log(res.output); } else { console.error(res.errors); }",
         " */",
         "",
         coreCode,
         "",
-        "function applyAIPatchPacked(packedText, options = {}) {",
-        "  const ORIG_MARKER = \"<<<__AIPATCH_ORIG__>>>\";",
-        "  const DIFF_MARKER = \"<<<__AIPATCH_DIFF__>>>\";",
-        "  const normalized = String(packedText || \"\").replace(/\\r\\n/g, \"\\n\").replace(/\\r/g, \"\\n\");",
-        "  const splitIdx = normalized.indexOf(DIFF_MARKER);",
-        "  if (splitIdx === -1) {",
-        "    throw new Error(\"区切り線 <<<__AIPATCH_DIFF__>>> が見つかりません\");",
-        "  }",
-        "  let origPart = normalized.slice(0, splitIdx);",
-        "  let diffPart = normalized.slice(splitIdx + DIFF_MARKER.length);",
-        "  const origIdx = origPart.indexOf(ORIG_MARKER);",
-        "  if (origIdx !== -1) {",
-        "    origPart = origPart.slice(origIdx + ORIG_MARKER.length);",
-        "  }",
-        "  origPart = origPart.replace(/^\\n/, \"\").replace(/\\n$/, \"\");",
-        "  diffPart = diffPart.replace(/^\\n/, \"\");",
-        "  const res = applyAIPatch(origPart, diffPart, options);",
-        "  if (!res.ok) {",
-        "    throw new Error(\"パッチ適用エラー:\\n\" + res.errors.join(\"\\n\"));",
-        "  }",
-        "  return res.text;",
+        "// CommonJS (Node.js) 環境向けエクスポート",
+        "if (typeof module !== 'undefined' && module.exports) {",
+        "  module.exports = { parsePatches, applySinglePatch, applyAIPatch };",
         "}",
-        "",
-        "// Actions「Transform Text with JavaScript」実行用（グローバル変数 text がある場合のみ自動実行）",
-        "if (typeof text === \"string\") {",
-        "  applyAIPatchPacked(text);",
-        "}"
+        ""
       ].join("\n");
     }
 
-    downloadJs2FilesBtn.addEventListener("click", () => {
-      const code = buildStandaloneEngineJs("two_args");
-      triggerDownload(code, "aipatch_engine_2files.js", "text/javascript;charset=utf-8");
+    downloadSingleInputJsBtn.addEventListener("click", () => {
+      const jsCode = buildStandalonePatcherJs("single");
+      triggerDownload(jsCode, "aipatch_single_input.js", "application/javascript;charset=utf-8");
     });
 
-    downloadJs1FileBtn.addEventListener("click", () => {
-      const code = buildStandaloneEngineJs("one_file");
-      triggerDownload(code, "aipatch_engine_1file_shortcut.js", "text/javascript;charset=utf-8");
+    downloadDualInputJsBtn.addEventListener("click", () => {
+      const jsCode = buildStandalonePatcherJs("dual");
+      triggerDownload(jsCode, "aipatch_core.js", "application/javascript;charset=utf-8");
+    });
+  </script>
+      const ok = await copyToClipboard(promptText);
+      if (ok) {
+        flashCopiedButton(copySpecBtn);
+      }
     });
   </script>
 </body>
