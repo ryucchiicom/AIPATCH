@@ -43,11 +43,25 @@
     /* ヘッダー領域 */
     header {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
+      flex-direction: column;
+      gap: 10px;
       margin-bottom: 20px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .header-subrow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     h1 {
@@ -489,6 +503,274 @@
       color: var(--muted);
       line-height: 1.4;
     }
+    /* トグルスイッチ */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: background 0.2s;
+    }
+
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background: var(--accent);
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(22px);
+    }
+
+    /* 全画面サイト内エクスプローラー */
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 1100;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .fullscreen-overlay.hidden {
+      display: none;
+    }
+
+    .exp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .exp-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .exp-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.84rem;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .exp-crumb-btn {
+      background: transparent;
+      color: var(--accent);
+      padding: 4px 8px;
+      min-height: auto;
+      font-size: 0.84rem;
+    }
+
+    .exp-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .exp-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .exp-item:hover {
+      border-color: var(--accent);
+    }
+
+    .exp-item.active-ver {
+      border-color: var(--ok);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .exp-item.selected-bulk {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .exp-item-new {
+      border: 2px dashed var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      color: var(--accent);
+      font-weight: 700;
+      justify-content: center;
+    }
+
+    .exp-item-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .exp-item-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+      word-break: break-all;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .exp-item-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    .pill-ok {
+      background: rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+    }
+
+    .pill-lock {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+    }
+
+    /* バージョン画面下部固定バー（横スクロール対応） */
+    .ver-bottom-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .ver-bottom-bar button {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      min-height: 36px;
+    }
+
+    .btn-danger {
+      background: var(--err);
+      color: #ffffff;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #dc2626;
+    }
+
+    .bulk-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 16px;
+      background: rgba(56, 189, 248, 0.14);
+      border-bottom: 1px solid var(--accent);
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .bulk-banner.hidden {
+      display: none;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .action-sheet-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
     .hidden {
       display: none;
     }
@@ -498,13 +780,15 @@
   <div class="container">
     <!-- ヘッダー：ツールタイトルおよびAI指示用英語プロンプトのコピーボタン -->
     <header>
-      <div>
-        <h1>AIPATCH 差分適用ツール</h1>
-        <p class="subtitle">元ファイル + 差分ファイル（置換 / 追加 / 削除）を合成し、元のファイル名のまま出力します</p>
+      <div class="header-top">
+        <div>
+          <h1>AIPATCH 差分適用ツール</h1>
+          <p class="subtitle">元ファイル + 差分ファイル（置換 / 追加 / 削除）を合成し、元のファイル名のまま出力します</p>
+        </div>
+        <button id="infoBtn" class="btn-secondary btn-icon" type="button" title="このツールについて・設定・JSダウンロード" aria-label="このツールについて">ⓘ</button>
       </div>
-      <div class="header-actions">
+      <div class="header-subrow">
         <button id="copySpecBtn" class="btn-secondary" type="button">AI指示用プロンプトをコピー</button>
-        <button id="infoBtn" class="btn-secondary btn-icon" type="button" title="このツールについて・JSダウンロード" aria-label="このツールについて">ⓘ</button>
       </div>
     </header>
 
@@ -591,6 +875,21 @@
       </div>
 
       <div class="modal-section">
+        <h3>サイト内エクスプローラー（プロジェクト＆バージョン管理）</h3>
+        <div class="toggle-row">
+          <div>
+            <div style="font-size:0.9rem;font-weight:700;">サイト内エクスプローラーを有効にする</div>
+            <div style="font-size:0.78rem;color:var(--muted);">オンにすると元ファイル欄からプロジェクト管理・バージョン履歴が利用できます</div>
+          </div>
+          <label class="toggle-switch">
+            <input id="explorerModeToggle" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <button id="openExplorerFromInfoBtn" class="btn-secondary" type="button">サイト内エクスプローラーを開く</button>
+      </div>
+
+      <div class="modal-section">
         <h3>適用エンジン（JavaScript）の自由な利用・ダウンロード</h3>
         <p>このサイトのパッチ解析・適用エンジンは外部ライブラリ不使用の純粋なJavaScriptで書かれています。誰でもダウンロードして、iOSショートカット（Actions等）やNode.js、自作ツールなど好きな環境で自由に組み込んで動かせます。</p>
         <div class="export-box">
@@ -611,6 +910,79 @@
   </div>
   </div>
 
+  <!-- 全画面サイト内エクスプローラー -->
+  <div id="explorerOverlay" class="fullscreen-overlay hidden">
+    <div class="exp-header">
+      <h2>サイト内エクスプローラー</h2>
+      <div style="display:flex;gap:8px;">
+        <button id="expNewFolderBtn" class="btn-secondary btn-mini" type="button">＋ フォルダ</button>
+        <button id="expCloseBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+    </div>
+    <div id="expBreadcrumb" class="exp-breadcrumb"></div>
+    <div id="expList" class="exp-body"></div>
+  </div>
+
+  <!-- 新しいプロジェクト作成モーダル -->
+  <div id="createProjectModal" class="modal-backdrop hidden" style="z-index:1200;">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="modal-header">
+        <h2>新しいプロジェクトを作成</h2>
+        <button id="closeCreateProjectBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+      <label class="field-label" for="newProjFileInput">元ファイルを選択</label>
+      <input id="newProjFileInput" type="file" style="width:100%;color:var(--text);" />
+      <div id="newProjFileStatus" class="file-info empty" style="margin-top:6px;">未選択</div>
+      <label class="field-label" for="newProjNameInput">プロジェクト名</label>
+      <input id="newProjNameInput" class="text-input" type="text" placeholder="例：差分適用ツール" />
+      <label class="field-label" for="newProjVerNameInput">初期バージョン名（ファイル名）</label>
+      <input id="newProjVerNameInput" class="text-input" type="text" placeholder="例：index.html" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button id="cancelCreateProjectBtn" class="btn-secondary" type="button">キャンセル</button>
+        <button id="confirmCreateProjectBtn" class="btn-primary" type="button" disabled>作成して編集</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- プロジェクトバージョン履歴画面（全画面） -->
+  <div id="versionOverlay" class="fullscreen-overlay hidden" style="z-index:1150;">
+    <div class="exp-header">
+      <h2 id="verOverlayTitle">バージョン履歴</h2>
+      <button id="verCloseBtn" class="btn-secondary btn-mini" type="button">戻る</button>
+    </div>
+    <div id="verBulkBanner" class="bulk-banner hidden">
+      <span id="verBulkText">対象を選択してください</span>
+      <div style="display:flex;gap:6px;">
+        <button id="verBulkExecBtn" class="btn-primary btn-mini" type="button">実行</button>
+        <button id="verBulkCancelBtn" class="btn-secondary btn-mini" type="button">キャンセル</button>
+      </div>
+    </div>
+    <div id="verList" class="exp-body"></div>
+    <div class="ver-bottom-bar">
+      <button id="verDeleteProjectBtn" class="btn-danger" type="button">プロジェクトを削除</button>
+      <button id="verRenameProjectBtn" class="btn-secondary" type="button">プロジェクトの名前を変更</button>
+      <button id="verBulkDeleteBtn" class="btn-secondary" type="button">バージョンをまとめて削除</button>
+      <button id="verBulkArchiveBtn" class="btn-secondary" type="button">バージョンをまとめて保管</button>
+      <button id="verAddFileBtn" class="btn-secondary" type="button">バージョンをファイルから追加</button>
+      <input id="verAddFileInput" type="file" style="display:none;" />
+    </div>
+  </div>
+
+  <!-- バージョン長押しメニューモーダル -->
+  <div id="verActionModal" class="modal-backdrop hidden" style="z-index:1250;">
+    <div class="modal-panel" style="max-width:360px;">
+      <div class="modal-header">
+        <h2 id="verActionTitle" style="font-size:0.98rem;">バージョン操作</h2>
+        <button id="closeVerActionBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+      <div class="action-sheet-list">
+        <button id="verActArchiveBtn" class="btn-secondary" type="button">バージョンを保管</button>
+        <button id="verActRenameBtn" class="btn-secondary" type="button">バージョンの名前を変更</button>
+        <button id="verActDeleteBtn" class="btn-danger" type="button">バージョンを削除</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // アプリケーション状態管理
     const state = {
@@ -618,7 +990,10 @@
       originalMime: "text/plain;charset=utf-8",
       patchName: "",
       lastResultText: "",
-      lastErrorReport: ""
+      lastErrorReport: "",
+      explorerMode: false,
+      activeProjectId: null,
+      activeProjectName: ""
     };
 
     // DOM要素参照
@@ -801,7 +1176,10 @@
         }
       } else {
         applyBtn.disabled = !(hasOrig && hasPatch);
-        const label = "差分を適用してダウンロード";
+        const label =
+          state.explorerMode && state.activeProjectId
+            ? "差分を適用してアップデート"
+            : "差分を適用してダウンロード";
         applyBtn.dataset.originalText = label;
         if (!applyBtn._copyTimer) {
           applyBtn.textContent = label;
@@ -816,6 +1194,9 @@
       if (origText.value.length > 0) {
         origDropLabel.innerHTML =
           'ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-blue">クリア</span>';
+      } else if (state.explorerMode) {
+        origDropLabel.innerHTML =
+          'ここに元ファイルを<span class="hl-orange">ドロップ</span>して新しいプロジェクトを作成<br>またはクリックして既存プロジェクトを<span class="hl-purple">編集</span>';
       } else {
         origDropLabel.innerHTML =
           'ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-purple">選択</span>';
@@ -843,6 +1224,8 @@
       origInput.value = "";
       state.originalName = "";
       state.originalMime = "text/plain;charset=utf-8";
+      state.activeProjectId = null;
+      state.activeProjectName = "";
       origInfo.textContent = "未選択";
       origInfo.classList.add("empty");
       updateOrigDropLabel();
@@ -878,6 +1261,8 @@
       zone.addEventListener("click", () => {
         if (hasContent()) {
           onClear();
+        } else if (zone === origDrop && state.explorerMode) {
+          openExplorerOverlay();
         } else {
           input.click();
         }
@@ -918,11 +1303,17 @@
         flashDropLabel(origDropLabel, '<span class="hl-blue">クリア</span>しました', updateOrigDropLabel);
       },
       (file, source) => {
+        if (state.explorerMode && source === "drop") {
+          openCreateProjectModalWithFile(file);
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => {
           const text = String(reader.result);
           state.originalName = file.name;
           state.originalMime = file.type || "text/plain;charset=utf-8";
+          state.activeProjectId = null;
+          state.activeProjectName = "";
           origText.value = text;
           const kb = (file.size / 1024).toFixed(1);
           const lines = countLines(text);
@@ -1528,9 +1919,26 @@
         const { filename, mime } = resolveDownloadMeta(finalOutput, renamedFilename);
 
         if (errCount === 0) {
-          summaryEl.className = "summary ok";
-          summaryEl.textContent = `全 ${okCount} 件の差分を適用しました。「${filename}」をダウンロードします。`;
-          triggerDownload(finalOutput, filename, mime);
+          if (state.explorerMode && state.activeProjectId) {
+            const verName = renamedFilename || filename || `update_${new Date().toLocaleTimeString()}`;
+            await addVersionToProject(state.activeProjectId, verName, finalOutput, mime);
+            state.originalName = filename;
+            state.originalMime = mime;
+            origText.value = finalOutput;
+            const kb = calcKb(finalOutput);
+            const lines = countLines(finalOutput);
+            origInfo.textContent = `[プロジェクト: ${state.activeProjectName}] ${verName} (${kb} KB / ${lines} 行)`;
+            clearPatch();
+            summaryEl.className = "summary ok";
+            summaryEl.textContent = `全 ${okCount} 件の差分を適用し、プロジェクト「${state.activeProjectName}」を新バージョン「${verName}」でアップデートしました。`;
+            if (copyOnDownload.checked) {
+              copyToClipboard(finalOutput);
+            }
+          } else {
+            summaryEl.className = "summary ok";
+            summaryEl.textContent = `全 ${okCount} 件の差分を適用しました。「${filename}」をダウンロードします。`;
+            triggerDownload(finalOutput, filename, mime);
+          }
         } else {
           summaryEl.className = "summary err";
           summaryEl.textContent = `成功 ${okCount} 件 / 失敗 ${errCount} 件 — 破損防止のため自動ダウンロードを停止しました。`;
@@ -1812,11 +2220,714 @@
       const jsCode = buildStandalonePatcherJs("dual");
       triggerDownload(jsCode, "aipatch_core.js", "application/javascript;charset=utf-8");
     });
-  </script>
-      const ok = await copyToClipboard(promptText);
-      if (ok) {
-        flashCopiedButton(copySpecBtn);
+
+    // =========================================================
+    // サイト内エクスプローラー（IndexedDB 永続化・バージョン管理）
+    // =========================================================
+    const explorerModeToggle = $("explorerModeToggle");
+    const openExplorerFromInfoBtn = $("openExplorerFromInfoBtn");
+    const explorerOverlay = $("explorerOverlay");
+    const expBreadcrumb = $("expBreadcrumb");
+    const expList = $("expList");
+    const expNewFolderBtn = $("expNewFolderBtn");
+    const expCloseBtn = $("expCloseBtn");
+
+    const createProjectModal = $("createProjectModal");
+    const closeCreateProjectBtn = $("closeCreateProjectBtn");
+    const cancelCreateProjectBtn = $("cancelCreateProjectBtn");
+    const confirmCreateProjectBtn = $("confirmCreateProjectBtn");
+    const newProjFileInput = $("newProjFileInput");
+    const newProjFileStatus = $("newProjFileStatus");
+    const newProjNameInput = $("newProjNameInput");
+    const newProjVerNameInput = $("newProjVerNameInput");
+
+    const versionOverlay = $("versionOverlay");
+    const verOverlayTitle = $("verOverlayTitle");
+    const verCloseBtn = $("verCloseBtn");
+    const verList = $("verList");
+    const verBulkBanner = $("verBulkBanner");
+    const verBulkText = $("verBulkText");
+    const verBulkExecBtn = $("verBulkExecBtn");
+    const verBulkCancelBtn = $("verBulkCancelBtn");
+    const verDeleteProjectBtn = $("verDeleteProjectBtn");
+    const verRenameProjectBtn = $("verRenameProjectBtn");
+    const verBulkDeleteBtn = $("verBulkDeleteBtn");
+    const verBulkArchiveBtn = $("verBulkArchiveBtn");
+    const verAddFileBtn = $("verAddFileBtn");
+    const verAddFileInput = $("verAddFileInput");
+
+    const verActionModal = $("verActionModal");
+    const verActionTitle = $("verActionTitle");
+    const closeVerActionBtn = $("closeVerActionBtn");
+    const verActArchiveBtn = $("verActArchiveBtn");
+    const verActRenameBtn = $("verActRenameBtn");
+    const verActDeleteBtn = $("verActDeleteBtn");
+
+    const EXP_STORAGE_KEY = "aipatch_explorerMode";
+    const DB_NAME = "AIPatchExplorerDB";
+    const DB_VERSION = 1;
+    let expDb = null;
+
+    let currentFolderId = "root";
+    let pendingCreateFile = { text: "", name: "", mime: "text/plain;charset=utf-8" };
+    let viewingProjectId = null;
+    let bulkMode = null; // null | "delete" | "archive"
+    let bulkSelectedIds = new Set();
+    let actionTargetVersionId = null;
+
+    function uid() {
+      return Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+    }
+
+    function openExpDB() {
+      if (expDb) return Promise.resolve(expDb);
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("folders")) {
+            db.createObjectStore("folders", { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains("projects")) {
+            db.createObjectStore("projects", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => {
+          expDb = req.result;
+          resolve(expDb);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAll(storeName) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGet(storeName, id) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbPut(storeName, item) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        const req = tx.objectStore(storeName).put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbDelete(storeName, id) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        const req = tx.objectStore(storeName).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // エクスプローラーモード復元＆切替
+    try {
+      state.explorerMode = localStorage.getItem(EXP_STORAGE_KEY) === "true";
+      explorerModeToggle.checked = state.explorerMode;
+      updateOrigDropLabel();
+      updateApplyButtonState();
+    } catch (e) {}
+
+    explorerModeToggle.addEventListener("change", () => {
+      state.explorerMode = explorerModeToggle.checked;
+      try {
+        localStorage.setItem(EXP_STORAGE_KEY, String(state.explorerMode));
+      } catch (e) {}
+      updateOrigDropLabel();
+      updateApplyButtonState();
+    });
+
+    openExplorerFromInfoBtn.addEventListener("click", () => {
+      closeInfoModal();
+      openExplorerOverlay();
+    });
+
+    /**
+     * 長押し＆クリック判定ヘルパー（タッチ・マウス両対応）
+     */
+    function bindTapAndLongPress(el, onTap, onLongPress) {
+      let timer = null;
+      let longPressed = false;
+      let moved = false;
+
+      const start = (e) => {
+        if (e.type === "mousedown" && e.button !== 0) return;
+        longPressed = false;
+        moved = false;
+        timer = setTimeout(() => {
+          longPressed = true;
+          onLongPress();
+        }, 550);
+      };
+
+      const cancel = () => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
+
+      el.addEventListener("touchstart", start, { passive: true });
+      el.addEventListener("touchmove", () => {
+        moved = true;
+        cancel();
+      }, { passive: true });
+      el.addEventListener("touchend", (e) => {
+        cancel();
+        if (!longPressed && !moved) {
+          e.preventDefault();
+          onTap();
+        }
+      });
+
+      el.addEventListener("mousedown", start);
+      el.addEventListener("mouseleave", cancel);
+      el.addEventListener("mouseup", () => {
+        cancel();
+        if (!longPressed) {
+          onTap();
+        }
+      });
+
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        cancel();
+        onLongPress();
+      });
+    }
+
+    async function openExplorerOverlay() {
+      explorerOverlay.classList.remove("hidden");
+      await renderExplorer();
+    }
+
+    expCloseBtn.addEventListener("click", () => {
+      explorerOverlay.classList.add("hidden");
+    });
+
+    expNewFolderBtn.addEventListener("click", async () => {
+      const name = prompt("新しいフォルダ名を入力してください");
+      if (!name || !name.trim()) return;
+      await dbPut("folders", {
+        id: uid(),
+        name: name.trim(),
+        parentId: currentFolderId,
+        createdAt: Date.now()
+      });
+      await renderExplorer();
+    });
+
+    async function renderExplorer() {
+      const folders = await dbGetAll("folders");
+      const projects = await dbGetAll("projects");
+
+      // パンくずリスト構築
+      const chain = [];
+      let cur = currentFolderId;
+      while (cur !== "root") {
+        const f = folders.find((x) => x.id === cur);
+        if (!f) break;
+        chain.unshift(f);
+        cur = f.parentId;
       }
+
+      expBreadcrumb.innerHTML = "";
+      const rootBtn = document.createElement("button");
+      rootBtn.className = "exp-crumb-btn";
+      rootBtn.type = "button";
+      rootBtn.textContent = "🏠 ルート";
+      rootBtn.addEventListener("click", () => {
+        currentFolderId = "root";
+        renderExplorer();
+      });
+      expBreadcrumb.appendChild(rootBtn);
+
+      for (const f of chain) {
+        const sep = document.createElement("span");
+        sep.textContent = "/";
+        sep.style.color = "var(--muted)";
+        expBreadcrumb.appendChild(sep);
+
+        const btn = document.createElement("button");
+        btn.className = "exp-crumb-btn";
+        btn.type = "button";
+        btn.textContent = f.name;
+        btn.addEventListener("click", () => {
+          currentFolderId = f.id;
+          renderExplorer();
+        });
+        expBreadcrumb.appendChild(btn);
+      }
+
+      expList.innerHTML = "";
+
+      // 一番上：新しいプロジェクトを作成
+      const createBtn = document.createElement("div");
+      createBtn.className = "exp-item exp-item-new";
+      createBtn.textContent = "＋ 新しいプロジェクトを作成";
+      createBtn.addEventListener("click", () => openCreateProjectModal());
+      expList.appendChild(createBtn);
+
+      // フォルダ一覧
+      const childFolders = folders
+        .filter((f) => f.parentId === currentFolderId)
+        .sort((a, b) => a.name.localeCompare(b.name, "ja"));
+
+      for (const f of childFolders) {
+        const div = document.createElement("div");
+        div.className = "exp-item";
+        div.innerHTML = `
+          <div class="exp-item-main">
+            <div class="exp-item-title">📁 ${escapeHtml(f.name)}</div>
+            <div class="exp-item-meta">フォルダ（長押しで削除）</div>
+          </div>
+        `;
+        bindTapAndLongPress(
+          div,
+          () => {
+            currentFolderId = f.id;
+            renderExplorer();
+          },
+          async () => {
+            if (confirm(`フォルダ「${f.name}」を削除しますか？（中のプロジェクトはルートへ移動します）`)) {
+              for (const p of projects) {
+                if (p.folderId === f.id) {
+                  p.folderId = "root";
+                  await dbPut("projects", p);
+                }
+              }
+              for (const sf of folders) {
+                if (sf.parentId === f.id) {
+                  sf.parentId = "root";
+                  await dbPut("folders", sf);
+                }
+              }
+              await dbDelete("folders", f.id);
+              renderExplorer();
+            }
+          }
+        );
+        expList.appendChild(div);
+      }
+
+      // プロジェクト一覧
+      const childProjects = projects
+        .filter((p) => (p.folderId || "root") === currentFolderId)
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      for (const p of childProjects) {
+        const activeVer = p.versions.find((v) => v.id === p.activeVersionId) || p.versions[p.versions.length - 1];
+        const verCount = p.versions.length;
+        const div = document.createElement("div");
+        div.className = "exp-item";
+        div.innerHTML = `
+          <div class="exp-item-main">
+            <div class="exp-item-title">📄 ${escapeHtml(p.name)} <span class="pill">${verCount}件</span></div>
+            <div class="exp-item-meta">現在: ${escapeHtml(activeVer ? activeVer.name : "-")}（長押しでバージョン履歴）</div>
+          </div>
+        `;
+        bindTapAndLongPress(
+          div,
+          () => loadProjectIntoEditor(p),
+          () => openVersionOverlay(p.id)
+        );
+        expList.appendChild(div);
+      }
+    }
+
+    function loadProjectIntoEditor(project) {
+      const activeVer =
+        project.versions.find((v) => v.id === project.activeVersionId) ||
+        project.versions[project.versions.length - 1];
+      if (!activeVer) return;
+
+      state.activeProjectId = project.id;
+      state.activeProjectName = project.name;
+      state.originalName = activeVer.name;
+      state.originalMime = activeVer.mime || "text/plain;charset=utf-8";
+      origText.value = activeVer.content;
+      const kb = calcKb(activeVer.content);
+      const lines = countLines(activeVer.content);
+      origInfo.textContent = `[プロジェクト: ${project.name}] ${activeVer.name} (${kb} KB / ${lines} 行)`;
+      origInfo.classList.remove("empty");
+      updateOrigDropLabel();
+      updateApplyButtonState();
+      explorerOverlay.classList.add("hidden");
+    }
+
+    // 新しいプロジェクト作成モーダル
+    function openCreateProjectModal() {
+      pendingCreateFile = { text: "", name: "", mime: "text/plain;charset=utf-8" };
+      newProjFileInput.value = "";
+      newProjFileStatus.textContent = "未選択";
+      newProjFileStatus.classList.add("empty");
+      newProjNameInput.value = "";
+      newProjVerNameInput.value = "";
+      confirmCreateProjectBtn.disabled = true;
+      createProjectModal.classList.remove("hidden");
+    }
+
+    function openCreateProjectModalWithFile(file) {
+      openCreateProjectModal();
+      loadFileForCreateModal(file);
+    }
+
+    function loadFileForCreateModal(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result);
+        pendingCreateFile = {
+          text,
+          name: file.name,
+          mime: file.type || "text/plain;charset=utf-8"
+        };
+        const kb = (file.size / 1024).toFixed(1);
+        newProjFileStatus.textContent = `${file.name} (${kb} KB)`;
+        newProjFileStatus.classList.remove("empty");
+        if (!newProjNameInput.value.trim()) {
+          newProjNameInput.value = file.name.replace(/\.[^.]+$/, "");
+        }
+        newProjVerNameInput.value = file.name;
+        confirmCreateProjectBtn.disabled = false;
+      };
+      reader.readAsText(file, "UTF-8");
+    }
+
+    newProjFileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadFileForCreateModal(e.target.files[0]);
+      }
+    });
+
+    function closeCreateProjectModal() {
+      createProjectModal.classList.add("hidden");
+    }
+
+    closeCreateProjectBtn.addEventListener("click", closeCreateProjectModal);
+    cancelCreateProjectBtn.addEventListener("click", closeCreateProjectModal);
+
+    confirmCreateProjectBtn.addEventListener("click", async () => {
+      const projName = newProjNameInput.value.trim() || pendingCreateFile.name || "無題プロジェクト";
+      const verName = newProjVerNameInput.value.trim() || pendingCreateFile.name || "v1.txt";
+      const verId = uid();
+      const project = {
+        id: uid(),
+        name: projName,
+        folderId: currentFolderId,
+        activeVersionId: verId,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        versions: [
+          {
+            id: verId,
+            name: verName,
+            content: pendingCreateFile.text,
+            mime: pendingCreateFile.mime,
+            archived: false,
+            createdAt: Date.now()
+          }
+        ]
+      };
+      await dbPut("projects", project);
+      closeCreateProjectModal();
+      loadProjectIntoEditor(project);
+    });
+
+    async function addVersionToProject(projectId, verName, content, mime) {
+      const project = await dbGet("projects", projectId);
+      if (!project) return;
+      const verId = uid();
+      project.versions.push({
+        id: verId,
+        name: verName,
+        content,
+        mime: mime || "text/plain;charset=utf-8",
+        archived: false,
+        createdAt: Date.now()
+      });
+      project.activeVersionId = verId;
+      project.updatedAt = Date.now();
+      await dbPut("projects", project);
+    }
+
+    // バージョン履歴画面
+    async function openVersionOverlay(projectId) {
+      viewingProjectId = projectId;
+      exitBulkMode();
+      versionOverlay.classList.remove("hidden");
+      await renderVersionList(true);
+    }
+
+    verCloseBtn.addEventListener("click", () => {
+      exitBulkMode();
+      versionOverlay.classList.add("hidden");
+      renderExplorer();
+    });
+
+    function exitBulkMode() {
+      bulkMode = null;
+      bulkSelectedIds.clear();
+      verBulkBanner.classList.add("hidden");
+    }
+
+    async function renderVersionList(scrollToBottom) {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) {
+        versionOverlay.classList.add("hidden");
+        return;
+      }
+      verOverlayTitle.textContent = `${project.name} のバージョン履歴`;
+      verList.innerHTML = "";
+
+      // 下ほど新しい順（古い→新しい）
+      for (let i = 0; i < project.versions.length; i++) {
+        const v = project.versions[i];
+        const isActive = v.id === project.activeVersionId;
+        const isLatest = i === project.versions.length - 1;
+        const isSelected = bulkSelectedIds.has(v.id);
+
+        const div = document.createElement("div");
+        div.className = "exp-item";
+        if (isActive) div.classList.add("active-ver");
+        if (bulkMode && isSelected) div.classList.add("selected-bulk");
+
+        const badges = [];
+        if (isActive) badges.push('<span class="pill pill-ok">現在</span>');
+        if (isLatest) badges.push('<span class="pill">最新</span>');
+        if (v.archived) badges.push('<span class="pill pill-lock">🔒 保管中</span>');
+
+        const dateStr = new Date(v.createdAt).toLocaleString("ja-JP");
+        div.innerHTML = `
+          <div class="exp-item-main">
+            <div class="exp-item-title">${bulkMode ? (isSelected ? "☑️ " : "⬜ ") : ""}${escapeHtml(v.name)} ${badges.join(" ")}</div>
+            <div class="exp-item-meta">${dateStr} / ${calcKb(v.content)} KB / ${countLines(v.content)} 行</div>
+          </div>
+        `;
+
+        bindTapAndLongPress(
+          div,
+          async () => {
+            if (bulkMode) {
+              if (bulkMode === "delete" && v.archived) {
+                alert("保管中のバージョンは削除選択できません。先に保管を解除してください。");
+                return;
+              }
+              if (bulkSelectedIds.has(v.id)) {
+                bulkSelectedIds.delete(v.id);
+              } else {
+                bulkSelectedIds.add(v.id);
+              }
+              verBulkText.textContent = `${bulkSelectedIds.size} 件選択中`;
+              renderVersionList(false);
+              return;
+            }
+            // バージョンをタップでそのバージョンへ切り替え（戻す）
+            project.activeVersionId = v.id;
+            await dbPut("projects", project);
+            if (state.activeProjectId === project.id) {
+              loadProjectIntoEditor(project);
+            }
+            await renderVersionList(false);
+          },
+          () => {
+            if (bulkMode) return;
+            openVersionActionModal(v);
+          }
+        );
+
+        verList.appendChild(div);
+      }
+
+      if (scrollToBottom) {
+        requestAnimationFrame(() => {
+          verList.scrollTop = verList.scrollHeight;
+        });
+      }
+    }
+
+    // バージョン長押しメニュー
+    function openVersionActionModal(version) {
+      actionTargetVersionId = version.id;
+      verActionTitle.textContent = version.name;
+      verActArchiveBtn.textContent = version.archived ? "バージョンの保管を解除" : "バージョンを保管";
+      verActDeleteBtn.disabled = !!version.archived;
+      verActDeleteBtn.textContent = version.archived ? "保管中のため削除不可" : "バージョンを削除";
+      verActionModal.classList.remove("hidden");
+    }
+
+    closeVerActionBtn.addEventListener("click", () => {
+      verActionModal.classList.add("hidden");
+    });
+
+    verActArchiveBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v) return;
+      v.archived = !v.archived;
+      await dbPut("projects", project);
+      verActionModal.classList.add("hidden");
+      renderVersionList(false);
+    });
+
+    verActRenameBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v) return;
+      const nextName = prompt("新しいバージョン名を入力してください", v.name);
+      if (!nextName || !nextName.trim()) return;
+      v.name = nextName.trim();
+      await dbPut("projects", project);
+      verActionModal.classList.add("hidden");
+      renderVersionList(false);
+    });
+
+    verActDeleteBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v || v.archived) return;
+      if (project.versions.length <= 1) {
+        alert("最後の1バージョンは削除できません。プロジェクト自体を削除してください。");
+        return;
+      }
+      if (!confirm(`バージョン「${v.name}」を削除しますか？`)) return;
+      project.versions = project.versions.filter((x) => x.id !== v.id);
+      if (project.activeVersionId === v.id) {
+        project.activeVersionId = project.versions[project.versions.length - 1].id;
+      }
+      await dbPut("projects", project);
+      verActionModal.classList.add("hidden");
+      renderVersionList(false);
+    });
+
+    // 下部固定バー操作
+    verDeleteProjectBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      if (!confirm(`⚠️ 警告：プロジェクト「${project.name}」と全 ${project.versions.length} 件のバージョン履歴を完全に削除します。\nこの操作は取り消せません。本当に削除しますか？`)) {
+        return;
+      }
+      const typed = prompt(`最終確認：削除を実行するにはプロジェクト名「${project.name}」を入力してください`);
+      if (typed !== project.name) {
+        alert("プロジェクト名が一致しないため削除をキャンセルしました。");
+        return;
+      }
+      await dbDelete("projects", project.id);
+      if (state.activeProjectId === project.id) {
+        clearOrig();
+      }
+      versionOverlay.classList.add("hidden");
+      renderExplorer();
+    });
+
+    verRenameProjectBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const nextName = prompt("新しいプロジェクト名を入力してください", project.name);
+      if (!nextName || !nextName.trim()) return;
+      project.name = nextName.trim();
+      await dbPut("projects", project);
+      if (state.activeProjectId === project.id) {
+        state.activeProjectName = project.name;
+      }
+      renderVersionList(false);
+    });
+
+    verBulkDeleteBtn.addEventListener("click", () => {
+      bulkMode = "delete";
+      bulkSelectedIds.clear();
+      verBulkText.textContent = "削除するバージョンを選択（保管中は除外）";
+      verBulkExecBtn.textContent = "選択分を削除";
+      verBulkBanner.classList.remove("hidden");
+      renderVersionList(false);
+    });
+
+    verBulkArchiveBtn.addEventListener("click", () => {
+      bulkMode = "archive";
+      bulkSelectedIds.clear();
+      verBulkText.textContent = "保管するバージョンを選択";
+      verBulkExecBtn.textContent = "選択分を保管";
+      verBulkBanner.classList.remove("hidden");
+      renderVersionList(false);
+    });
+
+    verBulkCancelBtn.addEventListener("click", () => {
+      exitBulkMode();
+      renderVersionList(false);
+    });
+
+    verBulkExecBtn.addEventListener("click", async () => {
+      if (bulkSelectedIds.size === 0) {
+        alert("バージョンが選択されていません。");
+        return;
+      }
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+
+      if (bulkMode === "delete") {
+        const remaining = project.versions.filter((v) => !bulkSelectedIds.has(v.id) || v.archived);
+        if (remaining.length === 0) {
+          alert("すべてのバージョンを削除することはできません。最低1つは残してください。");
+          return;
+        }
+        if (!confirm(`選択した ${bulkSelectedIds.size} 件のバージョンを削除しますか？`)) return;
+        project.versions = remaining;
+        if (!project.versions.some((v) => v.id === project.activeVersionId)) {
+          project.activeVersionId = project.versions[project.versions.length - 1].id;
+        }
+      } else if (bulkMode === "archive") {
+        for (const v of project.versions) {
+          if (bulkSelectedIds.has(v.id)) {
+            v.archived = true;
+          }
+        }
+      }
+      await dbPut("projects", project);
+      exitBulkMode();
+      renderVersionList(false);
+    });
+
+    verAddFileBtn.addEventListener("click", () => {
+      verAddFileInput.value = "";
+      verAddFileInput.click();
+    });
+
+    verAddFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        await addVersionToProject(
+          viewingProjectId,
+          file.name,
+          String(reader.result),
+          file.type || "text/plain;charset=utf-8"
+        );
+        renderVersionList(true);
+      };
+      reader.readAsText(file, "UTF-8");
     });
   </script>
 </body>
