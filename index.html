@@ -1921,7 +1921,7 @@
         if (errCount === 0) {
           if (state.explorerMode && state.activeProjectId) {
             const verName = renamedFilename || filename || `update_${new Date().toLocaleTimeString()}`;
-            await addVersionToProject(state.activeProjectId, verName, finalOutput, mime);
+            await addVersionToProject(state.activeProjectId, verName, finalOutput, mime, true);
             state.originalName = filename;
             state.originalMime = mime;
             origText.value = finalOutput;
@@ -2653,9 +2653,15 @@
       loadProjectIntoEditor(project);
     });
 
-    async function addVersionToProject(projectId, verName, content, mime) {
+    async function addVersionToProject(projectId, verName, content, mime, truncateAfterActive = false) {
       const project = await dbGet("projects", projectId);
       if (!project) return;
+      if (truncateAfterActive && project.activeVersionId) {
+        const activeIdx = project.versions.findIndex((v) => v.id === project.activeVersionId);
+        if (activeIdx !== -1 && activeIdx < project.versions.length - 1) {
+          project.versions = project.versions.filter((v, idx) => idx <= activeIdx || v.archived);
+        }
+      }
       const verId = uid();
       project.versions.push({
         id: verId,
