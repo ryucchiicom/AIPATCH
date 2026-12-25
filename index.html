@@ -963,6 +963,7 @@
       <button id="verRenameProjectBtn" class="btn-secondary" type="button">プロジェクトの名前を変更</button>
       <button id="verBulkDeleteBtn" class="btn-secondary" type="button">バージョンをまとめて削除</button>
       <button id="verBulkArchiveBtn" class="btn-secondary" type="button">バージョンをまとめて保管</button>
+      <button id="verBulkDownloadBtn" class="btn-secondary" type="button">バージョンをまとめてファイルでダウンロード</button>
       <button id="verAddFileBtn" class="btn-secondary" type="button">バージョンをファイルから追加</button>
       <input id="verAddFileInput" type="file" style="display:none;" />
     </div>
@@ -976,6 +977,7 @@
         <button id="closeVerActionBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
       </div>
       <div class="action-sheet-list">
+        <button id="verActDownloadBtn" class="btn-primary" type="button">バージョンをファイルでダウンロード</button>
         <button id="verActArchiveBtn" class="btn-secondary" type="button">バージョンを保管</button>
         <button id="verActRenameBtn" class="btn-secondary" type="button">バージョンの名前を変更</button>
         <button id="verActDeleteBtn" class="btn-danger" type="button">バージョンを削除</button>
@@ -2253,12 +2255,14 @@
     const verRenameProjectBtn = $("verRenameProjectBtn");
     const verBulkDeleteBtn = $("verBulkDeleteBtn");
     const verBulkArchiveBtn = $("verBulkArchiveBtn");
+    const verBulkDownloadBtn = $("verBulkDownloadBtn");
     const verAddFileBtn = $("verAddFileBtn");
     const verAddFileInput = $("verAddFileInput");
 
     const verActionModal = $("verActionModal");
     const verActionTitle = $("verActionTitle");
     const closeVerActionBtn = $("closeVerActionBtn");
+    const verActDownloadBtn = $("verActDownloadBtn");
     const verActArchiveBtn = $("verActArchiveBtn");
     const verActRenameBtn = $("verActRenameBtn");
     const verActDeleteBtn = $("verActDeleteBtn");
@@ -2785,6 +2789,15 @@
       verActionModal.classList.add("hidden");
     });
 
+    verActDownloadBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v) return;
+      triggerDownload(v.content, v.name, v.mime || "text/plain;charset=utf-8");
+      verActionModal.classList.add("hidden");
+    });
+
     verActArchiveBtn.addEventListener("click", async () => {
       const project = await dbGet("projects", viewingProjectId);
       if (!project) return;
@@ -2879,6 +2892,15 @@
       renderVersionList(false);
     });
 
+    verBulkDownloadBtn.addEventListener("click", () => {
+      bulkMode = "download";
+      bulkSelectedIds.clear();
+      verBulkText.textContent = "ダウンロードするバージョンを選択";
+      verBulkExecBtn.textContent = "選択分をダウンロード";
+      verBulkBanner.classList.remove("hidden");
+      renderVersionList(false);
+    });
+
     verBulkCancelBtn.addEventListener("click", () => {
       exitBulkMode();
       renderVersionList(false);
@@ -2909,6 +2931,16 @@
             v.archived = true;
           }
         }
+      } else if (bulkMode === "download") {
+        const targets = project.versions.filter((v) => bulkSelectedIds.has(v.id));
+        targets.forEach((v, idx) => {
+          setTimeout(() => {
+            triggerDownload(v.content, v.name, v.mime || "text/plain;charset=utf-8");
+          }, idx * 200);
+        });
+        exitBulkMode();
+        renderVersionList(false);
+        return;
       }
       await dbPut("projects", project);
       exitBulkMode();
