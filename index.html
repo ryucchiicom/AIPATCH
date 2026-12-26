@@ -2017,7 +2017,7 @@
     // AI指示用プロンプトをコピー（英語・単一改行のみ・.txtファイル専用・<#...#>形式）
     copySpecBtn.addEventListener("click", async () => {
       const promptText = [
-        "MANDATORY OUTPUT RULE: You MUST generate the result STRICTLY as a downloadable .txt file ONLY. NEVER output the full file, NEVER use code blocks, NEVER write patch content in plain chat text.",
+        "MANDATORY OUTPUT RULE: You MUST generate the result STRICTLY as a downloadable .txt file ONLY. NEVER output the full file, NEVER use code blocks, NEVER write patch content in plain chat text. If you cannot generate a downloadable .txt file, do NOT output any code or patch text—simply state that you cannot create a .txt file and wait for the user's next prompt.",
         "Output ONLY the changes in AIPATCH v1 format inside that .txt file.",
         "Commands:",
         "1. REPLACE (or REPLACE:N): Replaces TARGET with CONTENT.",
@@ -2026,7 +2026,7 @@
         "4. DELETE (or DELETE:N): Deletes TARGET (omit <#CONTENT#>).",
         "5. RENAME: Sets the output download filename (omit <#TARGET#>, write only the new filename inside <#CONTENT#>).",
         "Rules:",
-        "- CRITICAL: Always create and return a downloadable .txt file. Do NOT paste patches in chat or code fences.",
+        "- CRITICAL: Always create and return a downloadable .txt file. Do NOT paste patches in chat or code fences. If you cannot create a .txt file, stop and wait for the next prompt instead of outputting text or code.",
         "- Put every tag (<#PATCH:...#>, <#TARGET#>, <#CONTENT#>, <#END#>) at the start of a line.",
         "- Do NOT escape characters (write raw code directly without extra backslashes).",
         "- Without :N, TARGET must match exactly 1 unique location in the original file (include 2-3 surrounding lines if needed).",
