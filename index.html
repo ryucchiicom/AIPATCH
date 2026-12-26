@@ -1194,11 +1194,16 @@
      */
     function updateOrigDropLabel() {
       if (origText.value.length > 0) {
-        origDropLabel.innerHTML =
-          'ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-blue">クリア</span>';
+        if (state.explorerMode) {
+          origDropLabel.innerHTML =
+            'ここに元ファイルを<span class="hl-orange">ドロップ</span>して新しいプロジェクトを作成<br>またはクリックして<span class="hl-blue">クリア</span>';
+        } else {
+          origDropLabel.innerHTML =
+            'ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-blue">クリア</span>';
+        }
       } else if (state.explorerMode) {
         origDropLabel.innerHTML =
-          'ここに元ファイルを<span class="hl-orange">ドロップ</span>して新しいプロジェクトを作成<br>またはクリックして既存プロジェクトを<span class="hl-purple">編集</span>';
+          'ここに元ファイルを<span class="hl-orange">ドロップ</span>して新しいプロジェクトを作成<br>または<span class="hl-purple">クリック</span>して既存プロジェクトを編集';
       } else {
         origDropLabel.innerHTML =
           'ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-purple">選択</span>';
@@ -2751,7 +2756,14 @@
               renderVersionList(false);
               return;
             }
-            // バージョンをタップでそのバージョンへ切り替え（戻す）
+            // 現在のバージョンをタップした場合はプロジェクト選択と同じくエディタへ読み込んで閉じる
+            if (v.id === project.activeVersionId) {
+              loadProjectIntoEditor(project);
+              exitBulkMode();
+              versionOverlay.classList.add("hidden");
+              return;
+            }
+            // 別バージョンをタップした場合はそのバージョンへ切り替え（戻す）
             project.activeVersionId = v.id;
             await dbPut("projects", project);
             if (state.activeProjectId === project.id) {
