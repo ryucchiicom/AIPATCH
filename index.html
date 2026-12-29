@@ -937,8 +937,9 @@
       <input id="newProjNameInput" class="text-input" type="text" placeholder="例：差分適用ツール" />
       <label class="field-label" for="newProjVerNameInput">初期バージョン名（ファイル名）</label>
       <input id="newProjVerNameInput" class="text-input" type="text" placeholder="例：index.html" />
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px;">
         <button id="cancelCreateProjectBtn" class="btn-secondary" type="button">キャンセル</button>
+        <button id="continueWithoutCreateBtn" class="btn-secondary" type="button" disabled>作成せずに続行…</button>
         <button id="confirmCreateProjectBtn" class="btn-primary" type="button" disabled>作成して編集</button>
       </div>
     </div>
@@ -2243,6 +2244,7 @@
     const closeCreateProjectBtn = $("closeCreateProjectBtn");
     const cancelCreateProjectBtn = $("cancelCreateProjectBtn");
     const confirmCreateProjectBtn = $("confirmCreateProjectBtn");
+    const continueWithoutCreateBtn = $("continueWithoutCreateBtn");
     const newProjFileInput = $("newProjFileInput");
     const newProjFileStatus = $("newProjFileStatus");
     const newProjNameInput = $("newProjNameInput");
@@ -2593,6 +2595,7 @@
       newProjNameInput.value = "";
       newProjVerNameInput.value = "";
       confirmCreateProjectBtn.disabled = true;
+      continueWithoutCreateBtn.disabled = true;
       createProjectModal.classList.remove("hidden");
     }
 
@@ -2618,6 +2621,7 @@
         }
         newProjVerNameInput.value = file.name;
         confirmCreateProjectBtn.disabled = false;
+        continueWithoutCreateBtn.disabled = false;
       };
       reader.readAsText(file, "UTF-8");
     }
@@ -2634,6 +2638,23 @@
 
     closeCreateProjectBtn.addEventListener("click", closeCreateProjectModal);
     cancelCreateProjectBtn.addEventListener("click", closeCreateProjectModal);
+
+    continueWithoutCreateBtn.addEventListener("click", () => {
+      if (!pendingCreateFile || pendingCreateFile.text === "") return;
+      state.activeProjectId = null;
+      state.activeProjectName = "";
+      state.originalName = pendingCreateFile.name;
+      state.originalMime = pendingCreateFile.mime || "text/plain;charset=utf-8";
+      origText.value = pendingCreateFile.text;
+      const kb = calcKb(pendingCreateFile.text);
+      const lines = countLines(pendingCreateFile.text);
+      origInfo.textContent = `${pendingCreateFile.name} (${kb} KB / ${lines} 行)`;
+      origInfo.classList.remove("empty");
+      updateOrigDropLabel();
+      updateApplyButtonState();
+      closeCreateProjectModal();
+      explorerOverlay.classList.add("hidden");
+    });
 
     confirmCreateProjectBtn.addEventListener("click", async () => {
       const projName = newProjNameInput.value.trim() || pendingCreateFile.name || "無題プロジェクト";
