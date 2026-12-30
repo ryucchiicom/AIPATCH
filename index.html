@@ -829,6 +829,10 @@
             <input id="copyOnDownload" type="checkbox" />
             ファイルダウンロード時にクリップボードにコピー
           </label>
+          <label class="checkbox-label">
+            <input id="stopOnSyntaxError" type="checkbox" />
+            コードに構文エラーがあれば停止
+          </label>
         </div>
         <div class="btn-group">
           <button id="applyBtn" class="btn-primary" type="button" disabled>差分を適用してダウンロード</button>
@@ -1013,6 +1017,7 @@
     const patchText = $("patchText");
     const fuzzyIndent = $("fuzzyIndent");
     const copyOnDownload = $("copyOnDownload");
+    const stopOnSyntaxError = $("stopOnSyntaxError");
     const applyBtn = $("applyBtn");
     const useResultAsOrigBtn = $("useResultAsOrigBtn");
     const forceDownloadBtn = $("forceDownloadBtn");
@@ -1026,7 +1031,8 @@
     // チェックボックス設定のローカルストレージ保存・復元
     const STORAGE_KEYS = {
       fuzzyIndent: "aipatch_fuzzyIndent",
-      copyOnDownload: "aipatch_copyOnDownload"
+      copyOnDownload: "aipatch_copyOnDownload",
+      stopOnSyntaxError: "aipatch_stopOnSyntaxError"
     };
 
     function loadCheckboxSettings() {
@@ -1038,6 +1044,10 @@
         const savedCopy = localStorage.getItem(STORAGE_KEYS.copyOnDownload);
         if (savedCopy !== null) {
           copyOnDownload.checked = savedCopy === "true";
+        }
+        const savedSyntax = localStorage.getItem(STORAGE_KEYS.stopOnSyntaxError);
+        if (savedSyntax !== null) {
+          stopOnSyntaxError.checked = savedSyntax === "true";
         }
       } catch (err) {
         // localStorageが利用できない環境ではデフォルト値を使用
@@ -1055,6 +1065,14 @@
     copyOnDownload.addEventListener("change", () => {
       try {
         localStorage.setItem(STORAGE_KEYS.copyOnDownload, String(copyOnDownload.checked));
+      } catch (err) {
+        // 保存失敗時は無視
+      }
+    });
+
+    stopOnSyntaxError.addEventListener("change", () => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.stopOnSyntaxError, String(stopOnSyntaxError.checked));
       } catch (err) {
         // 保存失敗時は無視
       }
@@ -1783,6 +1801,101 @@
     }
 
     /**
+     * 適用後コードの構文エラーを検証する（HTML / JS / JSON対応）
+     * @param {string} code 適用後のコード
+     * @param {string} filename ファイル名
+     * @returns {Array<{ ja: string, en: string, snippet: string }>}
+     */
+    function validateCodeSyntax(code, filename) {
+      const errors = [];
+      const lower = (filename || "").toLowerCase();
+      const trimmedHead = code.trimStart();
+      const isJson = /\.json$/i.test(lower);
+      const isJs = /\.(js|mjs|cjs)$/i.test(lower);
+      const isHtml = /\.html?$/i.test(lower) || /^(<!doctype\s+html\b|<html\b)/i.test(trimmedHead);
+
+      if (isJson) {
+        try {
+          JSON.parse(code);
+        } catch (e) {
+          const msg = e && e.message ? e.message : String(e);
+          errors.push({
+            ja: `JSON構文エラー: ${msg}`,
+            en: `JSON syntax error: ${msg}`,
+            snippet: msg
+          });
+        }
+        return errors;
+      }
+
+      if (isJs) {
+        try {
+          new Function(code);
+        } catch (e) {
+          const msg = e && e.message ? e.message : String(e);
+          errors.push({
+            ja: `JavaScript構文エラー: ${msg}`,
+            en: `JavaScript syntax error: ${msg}`,
+            snippet: msg
+          });
+        }
+        return errors;
+      }
+
+      if (isHtml) {
+        const openScripts = (code.match(/<script\b[^>]*>/gi) || []).length;
+        const closeScripts = (code.match(/<\/script\s*>/gi) || []).length;
+        if (openScripts !== closeScripts) {
+          errors.push({
+            ja: `<script>タグの開閉数が一致しません（開始: ${openScripts} / 終了: ${closeScripts}）`,
+            en: `Mismatched <script> tags (open: ${openScripts}, close: ${closeScripts})`,
+            snippet: `<script> open=${openScripts}, close=${closeScripts}`
+          });
+        }
+
+        const openStyles = (code.match(/<style\b[^>]*>/gi) || []).length;
+        const closeStyles = (code.match(/<\/style\s*>/gi) || []).length;
+        if (openStyles !== closeStyles) {
+          errors.push({
+            ja: `<style>タグの開閉数が一致しません（開始: ${openStyles} / 終了: ${closeStyles}）`,
+            en: `Mismatched <style> tags (open: ${openStyles}, close: ${closeStyles})`,
+            snippet: `<style> open=${openStyles}, close=${closeStyles}`
+          });
+        }
+
+        const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+        let match;
+        let idx = 0;
+        while ((match = scriptRegex.exec(code)) !== null) {
+          idx++;
+          const attrs = match[1] || "";
+          const body = match[2] || "";
+          if (/\bsrc\s*=/i.test(attrs)) continue;
+          const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
+          if (typeMatch) {
+            const t = typeMatch[1].toLowerCase();
+            if (t !== "text/javascript" && t !== "application/javascript") continue;
+          }
+          if (!body.trim()) continue;
+          try {
+            new Function(body);
+          } catch (e) {
+            const msg = e && e.message ? e.message : String(e);
+            errors.push({
+              ja: `<script> #${idx} 内にJavaScript構文エラーがあります: ${msg}`,
+              en: `JavaScript syntax error in <script> #${idx}: ${msg}`,
+              snippet: msg
+            });
+          }
+        }
+      }
+
+      return errors;
+    }
+
+    /**
+     * ファイルダウンロードを実行する（オプション有効時はクリップボードへもコピー）
+    /**
      * ファイルダウンロードを実行する（オプション有効時はクリップボードへもコピー）
      * @param {string} content 出力テキスト
      * @param {string} filename ファイル名
@@ -1925,6 +2038,18 @@
         useResultAsOrigBtn.classList.remove("hidden");
 
         const { filename, mime } = resolveDownloadMeta(finalOutput, renamedFilename);
+
+        if (errCount === 0 && stopOnSyntaxError.checked) {
+          const syntaxErrors = validateCodeSyntax(finalOutput, filename);
+          for (const se of syntaxErrors) {
+            errCount++;
+            const singleDetail = `Output code syntax check failed: ${se.en}`;
+            const singleReport = buildErrorReport([singleDetail], true);
+            const item = createErrorLogItem("コード構文エラー", se.ja, se.snippet, singleReport);
+            logList.appendChild(item);
+            failedReports.push(singleDetail);
+          }
+        }
 
         if (errCount === 0) {
           if (state.explorerMode && state.activeProjectId) {
