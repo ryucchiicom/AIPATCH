@@ -829,10 +829,6 @@
             <input id="copyOnDownload" type="checkbox" />
             ファイルダウンロード時にクリップボードにコピー
           </label>
-          <label class="checkbox-label">
-            <input id="stopOnSyntaxError" type="checkbox" checked />
-            コードの構文が間違っていれば停止
-          </label>
         </div>
         <div class="btn-group">
           <button id="applyBtn" class="btn-primary" type="button" disabled>差分を適用してダウンロード</button>
@@ -1017,7 +1013,6 @@
     const patchText = $("patchText");
     const fuzzyIndent = $("fuzzyIndent");
     const copyOnDownload = $("copyOnDownload");
-    const stopOnSyntaxError = $("stopOnSyntaxError");
     const applyBtn = $("applyBtn");
     const useResultAsOrigBtn = $("useResultAsOrigBtn");
     const forceDownloadBtn = $("forceDownloadBtn");
@@ -1031,8 +1026,7 @@
     // チェックボックス設定のローカルストレージ保存・復元
     const STORAGE_KEYS = {
       fuzzyIndent: "aipatch_fuzzyIndent",
-      copyOnDownload: "aipatch_copyOnDownload",
-      stopOnSyntaxError: "aipatch_stopOnSyntaxError"
+      copyOnDownload: "aipatch_copyOnDownload"
     };
 
     function loadCheckboxSettings() {
@@ -1044,10 +1038,6 @@
         const savedCopy = localStorage.getItem(STORAGE_KEYS.copyOnDownload);
         if (savedCopy !== null) {
           copyOnDownload.checked = savedCopy === "true";
-        }
-        const savedSyntax = localStorage.getItem(STORAGE_KEYS.stopOnSyntaxError);
-        if (savedSyntax !== null) {
-          stopOnSyntaxError.checked = savedSyntax === "true";
         }
       } catch (err) {
         // localStorageが利用できない環境ではデフォルト値を使用
@@ -1065,14 +1055,6 @@
     copyOnDownload.addEventListener("change", () => {
       try {
         localStorage.setItem(STORAGE_KEYS.copyOnDownload, String(copyOnDownload.checked));
-      } catch (err) {
-        // 保存失敗時は無視
-      }
-    });
-
-    stopOnSyntaxError.addEventListener("change", () => {
-      try {
-        localStorage.setItem(STORAGE_KEYS.stopOnSyntaxError, String(stopOnSyntaxError.checked));
       } catch (err) {
         // 保存失敗時は無視
       }
@@ -1801,109 +1783,6 @@
     }
 
     /**
-     * 適用後コードの構文チェックを行う（HTML内の<script> / JS / JSONに対応）
-     * @param {string} code 適用後のコード
-     * @param {string} filename ファイル名
-     * @returns {Array<{ title: string, ja: string, en: string, snippet: string }>}
-     */
-    function validateCodeSyntax(code, filename) {
-      const errors = [];
-      const lower = (filename || "").toLowerCase();
-      const head = code.trimStart();
-      const isHtml = /\.html?$/.test(lower) || /^(<!doctype\s+html\b|<html\b)/i.test(head);
-      const isJson = /\.json$/.test(lower);
-      const isJs = /\.(js|cjs)$/.test(lower);
-
-      if (isJson) {
-        try {
-          JSON.parse(code);
-        } catch (e) {
-          errors.push({
-            title: "構文チェック (JSON)",
-            ja: `JSON構文エラー: ${e.message}`,
-            en: `JSON syntax error in output file: ${e.message}`,
-            snippet: e.message
-          });
-        }
-        return errors;
-      }
-
-      if (isJs) {
-        // ES Modules (import/export) を含む場合は new Function での誤検知を避ける
-        if (!/^\s*(import|export)\b/m.test(code)) {
-          try {
-            new Function(code);
-          } catch (e) {
-            errors.push({
-              title: "構文チェック (JavaScript)",
-              ja: `JavaScript構文エラー: ${e.message}`,
-              en: `JavaScript syntax error in output file: ${e.message}`,
-              snippet: e.message
-            });
-          }
-        }
-        return errors;
-      }
-
-      if (isHtml) {
-        // <script> 開始・終了タグの対応チェック
-        const openScripts = (code.match(/<script\b[^>]*>/gi) || []).length;
-        const closeScripts = (code.match(/<\/script\s*>/gi) || []).length;
-        if (openScripts !== closeScripts) {
-          errors.push({
-            title: "構文チェック (HTML)",
-            ja: `<script> タグの開始(${openScripts})と終了(${closeScripts})の数が一致しません`,
-            en: `Mismatched <script> tags: ${openScripts} opening vs ${closeScripts} closing`,
-            snippet: `<script>: ${openScripts} / </script>: ${closeScripts}`
-          });
-        }
-
-        // <style> 開始・終了タグの対応チェック
-        const openStyles = (code.match(/<style\b[^>]*>/gi) || []).length;
-        const closeStyles = (code.match(/<\/style\s*>/gi) || []).length;
-        if (openStyles !== closeStyles) {
-          errors.push({
-            title: "構文チェック (HTML)",
-            ja: `<style> タグの開始(${openStyles})と終了(${closeStyles})の数が一致しません`,
-            en: `Mismatched <style> tags: ${openStyles} opening vs ${closeStyles} closing`,
-            snippet: `<style>: ${openStyles} / </style>: ${closeStyles}`
-          });
-        }
-
-        // インライン <script> ブロックごとの JS 構文チェック
-        const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-        let match;
-        let blockIndex = 0;
-        while ((match = scriptRe.exec(code)) !== null) {
-          blockIndex++;
-          const attrs = match[1] || "";
-          const body = match[2] || "";
-          if (/\bsrc\s*=/i.test(attrs)) continue;
-          const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
-          if (typeMatch) {
-            const t = typeMatch[1].toLowerCase();
-            if (t !== "text/javascript" && t !== "application/javascript") continue;
-          }
-          if (!body.trim()) continue;
-          try {
-            new Function(body);
-          } catch (e) {
-            errors.push({
-              title: `構文チェック (<script> #${blockIndex})`,
-              ja: `JavaScript構文エラー: ${e.message}`,
-              en: `JavaScript syntax error in <script> block #${blockIndex}: ${e.message}`,
-              snippet: e.message
-            });
-          }
-        }
-      }
-
-      return errors;
-    }
-
-    /**
-     * ファイルダウンロードを実行する（オプション有効時はクリップボードへもコピー）
-    /**
      * ファイルダウンロードを実行する（オプション有効時はクリップボードへもコピー）
      * @param {string} content 出力テキスト
      * @param {string} filename ファイル名
@@ -2046,19 +1925,6 @@
         useResultAsOrigBtn.classList.remove("hidden");
 
         const { filename, mime } = resolveDownloadMeta(finalOutput, renamedFilename);
-
-        // オプション有効時：パッチ適用後のコード構文チェック
-        if (errCount === 0 && stopOnSyntaxError.checked) {
-          const syntaxErrors = validateCodeSyntax(finalOutput, filename);
-          for (const se of syntaxErrors) {
-            errCount++;
-            const singleDetail = `Output syntax check failed: ${se.en}`;
-            const singleReport = buildErrorReport([singleDetail], true);
-            const item = createErrorLogItem(se.title, se.ja, se.snippet, singleReport);
-            logList.appendChild(item);
-            failedReports.push(singleDetail);
-          }
-        }
 
         if (errCount === 0) {
           if (state.explorerMode && state.activeProjectId) {
