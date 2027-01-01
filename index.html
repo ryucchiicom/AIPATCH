@@ -1949,38 +1949,14 @@
       }
 
       if (isHtml) {
-        const openScripts = (code.match(/<script\b[^>]*>/gi) || []).length;
-        const closeScripts = (code.match(/<\/script\s*>/gi) || []).length;
-        if (openScripts !== closeScripts) {
-          errors.push({
-            ja: `<script>タグの開閉数が一致しません（開始: ${openScripts} / 終了: ${closeScripts}）`,
-            en: `Mismatched <script> tags (open: ${openScripts}, close: ${closeScripts})`,
-            snippet: `<script> open=${openScripts}, close=${closeScripts}`
-          });
-        }
-
-        const openStyles = (code.match(/<style\b[^>]*>/gi) || []).length;
-        const closeStyles = (code.match(/<\/style\s*>/gi) || []).length;
-        if (openStyles !== closeStyles) {
-          errors.push({
-            ja: `<style>タグの開閉数が一致しません（開始: ${openStyles} / 終了: ${closeStyles}）`,
-            en: `Mismatched <style> tags (open: ${openStyles}, close: ${closeStyles})`,
-            snippet: `<style> open=${openStyles}, close=${closeStyles}`
-          });
-        }
-
-        const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+        const doc = new DOMParser().parseFromString(code, "text/html");
+        const scripts = doc.querySelectorAll("script");
         const scriptBodies = [];
-        let match;
-        while ((match = scriptRegex.exec(code)) !== null) {
-          const attrs = match[1] || "";
-          const body = match[2] || "";
-          if (/\bsrc\s*=/i.test(attrs)) continue;
-          const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
-          if (typeMatch) {
-            const t = typeMatch[1].toLowerCase();
-            if (t !== "text/javascript" && t !== "application/javascript") continue;
-          }
+        for (const sc of scripts) {
+          if (sc.hasAttribute("src")) continue;
+          const t = (sc.getAttribute("type") || "").trim().toLowerCase();
+          if (t && t !== "text/javascript" && t !== "application/javascript") continue;
+          const body = sc.textContent || "";
           if (body.trim()) {
             scriptBodies.push(body);
           }
