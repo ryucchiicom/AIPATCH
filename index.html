@@ -913,7 +913,7 @@
           </label>
           <label class="checkbox-label">
             <input id="stopOnSyntaxError" type="checkbox" />
-            コードに構文エラーがあれば停止
+            適用後の全文に構文エラーがあれば停止
           </label>
         </div>
         <div class="btn-group">
@@ -1907,8 +1907,56 @@
     }
 
     /**
-     * 適用後コードの構文エラーを検証する（HTML / JS / JSON対応）
-     * @param {string} code 適用後のコード
+     * CSSテキストの波括弧（{ }）の対応を検証する（コメント・文字列は除外）
+     * @param {string} cssText 対象CSS全文
+     * @returns {string|null} エラー内容（正常ならnull）
+     */
+    function checkCssBraceBalance(cssText) {
+      let depth = 0;
+      let inStr = null;
+      let inComment = false;
+      for (let i = 0; i < cssText.length; i++) {
+        const ch = cssText[i];
+        const next = cssText[i + 1];
+        if (inComment) {
+          if (ch === "*" && next === "/") {
+            inComment = false;
+            i++;
+          }
+          continue;
+        }
+        if (inStr) {
+          if (ch === "\\") {
+            i++;
+          } else if (ch === inStr) {
+            inStr = null;
+          }
+          continue;
+        }
+        if (ch === "/" && next === "*") {
+          inComment = true;
+          i++;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          inStr = ch;
+          continue;
+        }
+        if (ch === "{") depth++;
+        else if (ch === "}") {
+          depth--;
+          if (depth < 0) return "余分な閉じ波括弧 '}' があります";
+        }
+      }
+      if (inComment) return "CSSコメント /* ... */ が閉じられていません";
+      if (inStr) return `CSS文字列 (${inStr}) が閉じられていません`;
+      if (depth > 0) return `閉じられていない波括弧 '{' が ${depth} 箇所あります`;
+      return null;
+    }
+
+    /**
+     * 適用後の全文コードに対して構文エラーを検証する（HTML / JS / JSON / CSS対応）
+     * @param {string} code 適用後の全文コード
      * @param {string} filename ファイル名
      * @returns {Array<{ ja: string, en: string, snippet: string }>}
      */
@@ -1916,8 +1964,9 @@
       const errors = [];
       const lower = (filename || "").toLowerCase();
       const trimmedHead = code.trimStart();
-      const isJson = /\.json$/i.test(lower);
+      const isJson = /\.json$/i.test(lower) || (!lower && /^[\[{]/.test(trimmedHead) && /[\]}]\s*$/.test(code));
       const isJs = /\.(js|mjs|cjs)$/i.test(lower);
+      const isCss = /\.css$/i.test(lower);
       const isHtml = /\.html?$/i.test(lower) || /^(<!doctype\s+html\b|<html\b)/i.test(trimmedHead);
 
       if (isJson) {
@@ -1926,9 +1975,21 @@
         } catch (e) {
           const msg = e && e.message ? e.message : String(e);
           errors.push({
-            ja: `JSON構文エラー: ${msg}`,
-            en: `JSON syntax error: ${msg}`,
+            ja: `JSON全文の構文エラー: ${msg}`,
+            en: `JSON syntax error in full output: ${msg}`,
             snippet: msg
+          });
+        }
+        return errors;
+      }
+
+      if (isCss) {
+        const cssErr = checkCssBraceBalance(code);
+        if (cssErr) {
+          errors.push({
+            ja: `CSS全文の構文エラー: ${cssErr}`,
+            en: `CSS syntax error in full output: ${cssErr}`,
+            snippet: cssErr
           });
         }
         return errors;
@@ -1940,8 +2001,8 @@
         } catch (e) {
           const msg = e && e.message ? e.message : String(e);
           errors.push({
-            ja: `JavaScript構文エラー: ${msg}`,
-            en: `JavaScript syntax error: ${msg}`,
+            ja: `JavaScript全文の構文エラー: ${msg}`,
+            en: `JavaScript syntax error in full output: ${msg}`,
             snippet: msg
           });
         }
@@ -1949,24 +2010,34 @@
       }
 
       if (isHtml) {
-        const openScripts = (code.match(/<script\b[^>]*>/gi) || []).length;
-        const closeScripts = (code.match(/<\/script\s*>/gi) || []).length;
-        if (openScripts !== closeScripts) {
-          errors.push({
-            ja: `<script>タグの開閉数が一致しません（開始: ${openScripts} / 終了: ${closeScripts}）`,
-            en: `Mismatched <script> tags (open: ${openScripts}, close: ${closeScripts})`,
-            snippet: `<script> open=${openScripts}, close=${closeScripts}`
-          });
+        const tagPairs = ["html", "head", "body", "script", "style"];
+        for (const tag of tagPairs) {
+          const openRe = new RegExp(`<${tag}\\b[^>]*>`, "gi");
+          const closeRe = new RegExp(`</${tag}\\s*>`, "gi");
+          const openCnt = (code.match(openRe) || []).length;
+          const closeCnt = (code.match(closeRe) || []).length;
+          if (openCnt !== closeCnt) {
+            errors.push({
+              ja: `<${tag}>タグの開閉数が一致しません（開始: ${openCnt} / 終了: ${closeCnt}）`,
+              en: `Mismatched <${tag}> tags in full HTML (open: ${openCnt}, close: ${closeCnt})`,
+              snippet: `<${tag}> open=${openCnt}, close=${closeCnt}`
+            });
+          }
         }
 
-        const openStyles = (code.match(/<style\b[^>]*>/gi) || []).length;
-        const closeStyles = (code.match(/<\/style\s*>/gi) || []).length;
-        if (openStyles !== closeStyles) {
-          errors.push({
-            ja: `<style>タグの開閉数が一致しません（開始: ${openStyles} / 終了: ${closeStyles}）`,
-            en: `Mismatched <style> tags (open: ${openStyles}, close: ${closeStyles})`,
-            snippet: `<style> open=${openStyles}, close=${closeStyles}`
-          });
+        const styleRegex = /<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi;
+        let styleMatch;
+        let styleIdx = 0;
+        while ((styleMatch = styleRegex.exec(code)) !== null) {
+          styleIdx++;
+          const cssErr = checkCssBraceBalance(styleMatch[1] || "");
+          if (cssErr) {
+            errors.push({
+              ja: `<style> #${styleIdx} 内にCSS構文エラーがあります: ${cssErr}`,
+              en: `CSS syntax error in <style> #${styleIdx}: ${cssErr}`,
+              snippet: cssErr
+            });
+          }
         }
 
         const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
