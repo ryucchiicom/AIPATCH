@@ -771,6 +771,88 @@
       gap: 8px;
       margin-top: 10px;
     }
+    /* QUARK設定セレクト・処理中オーバーレイ */
+    .quark-setting-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .quark-setting-row.disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .quark-select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+      min-width: 190px;
+    }
+
+    .quark-busy-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .quark-busy-overlay.hidden {
+      display: none;
+    }
+
+    .quark-busy-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    .quark-busy-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--accent);
+    }
+
+    .quark-busy-phase {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+
+    .quark-bar-bg {
+      height: 8px;
+      background: #0b1120;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .quark-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc);
+      transition: width 0.12s linear;
+    }
     .hidden {
       display: none;
     }
@@ -890,6 +972,20 @@
             <span class="toggle-slider"></span>
           </label>
         </div>
+        <div id="quarkSettingRow" class="quark-setting-row disabled">
+          <div>
+            <div style="font-size:0.9rem;font-weight:700;">QUARK 圧縮保存</div>
+            <div style="font-size:0.78rem;color:var(--muted);">1プロジェクト内の全バージョンを透過的にQUARK圧縮して保存します</div>
+          </div>
+          <select id="quarkLevelSelect" class="quark-select">
+            <option value="0">使用しない</option>
+            <option value="1">Low / 低 (非推奨)</option>
+            <option value="2">Medium / 中 (推奨)</option>
+            <option value="3">High / 高</option>
+            <option value="4">Xhigh / 超高</option>
+            <option value="5">MAX / 最高</option>
+          </select>
+        </div>
         <button id="openExplorerFromInfoBtn" class="btn-secondary" type="button">サイト内エクスプローラーを開く</button>
       </div>
 
@@ -990,6 +1086,15 @@
     </div>
   </div>
 
+  <!-- QUARK 圧縮・展開中オーバーレイ -->
+  <div id="quarkBusyOverlay" class="quark-busy-overlay hidden">
+    <div class="quark-busy-card">
+      <div id="quarkBusyTitle" class="quark-busy-title">QUARK 処理中…</div>
+      <div id="quarkBusyPhase" class="quark-busy-phase">準備中…</div>
+      <div class="quark-bar-bg"><div id="quarkBusyBar" class="quark-bar-fill"></div></div>
+    </div>
+  </div>
+
   <script>
     // アプリケーション状態管理
     const state = {
@@ -999,6 +1104,7 @@
       lastResultText: "",
       lastErrorReport: "",
       explorerMode: false,
+      quarkLevel: 0,
       activeProjectId: null,
       activeProjectName: ""
     };
@@ -2400,6 +2506,13 @@
     const verActDeleteBtn = $("verActDeleteBtn");
 
     const EXP_STORAGE_KEY = "aipatch_explorerMode";
+    const QUARK_STORAGE_KEY = "aipatch_quarkLevel";
+    const quarkSettingRow = $("quarkSettingRow");
+    const quarkLevelSelect = $("quarkLevelSelect");
+    const quarkBusyOverlay = $("quarkBusyOverlay");
+    const quarkBusyTitle = $("quarkBusyTitle");
+    const quarkBusyPhase = $("quarkBusyPhase");
+    const quarkBusyBar = $("quarkBusyBar");
     const DB_NAME = "AIPatchExplorerDB";
     const DB_VERSION = 1;
     let expDb = null;
@@ -2476,10 +2589,24 @@
       });
     }
 
-    // エクスプローラーモード復元＆切替
+    function syncQuarkSettingUi() {
+      if (state.explorerMode) {
+        quarkSettingRow.classList.remove("disabled");
+        quarkLevelSelect.disabled = false;
+      } else {
+        quarkSettingRow.classList.add("disabled");
+        quarkLevelSelect.disabled = true;
+      }
+    }
+
+    // エクスプローラーモード＆QUARK設定の復元・切替
     try {
       state.explorerMode = localStorage.getItem(EXP_STORAGE_KEY) === "true";
       explorerModeToggle.checked = state.explorerMode;
+      const savedQ = parseInt(localStorage.getItem(QUARK_STORAGE_KEY) || "0", 10);
+      state.quarkLevel = Number.isFinite(savedQ) && savedQ >= 0 && savedQ <= 5 ? savedQ : 0;
+      quarkLevelSelect.value = String(state.quarkLevel);
+      syncQuarkSettingUi();
       updateOrigDropLabel();
       updateApplyButtonState();
     } catch (e) {}
@@ -2489,9 +2616,474 @@
       try {
         localStorage.setItem(EXP_STORAGE_KEY, String(state.explorerMode));
       } catch (e) {}
+      syncQuarkSettingUi();
       updateOrigDropLabel();
       updateApplyButtonState();
     });
+
+    quarkLevelSelect.addEventListener("change", () => {
+      const lv = parseInt(quarkLevelSelect.value, 10);
+      state.quarkLevel = Number.isFinite(lv) && lv >= 0 && lv <= 5 ? lv : 0;
+      try {
+        localStorage.setItem(QUARK_STORAGE_KEY, String(state.quarkLevel));
+      } catch (e) {}
+    });
+
+    // =========================================================
+    // QUARK (.qrk) 透過圧縮・展開エンジン統合
+    // =========================================================
+    function showQuarkBusy(title, phase, pct) {
+      quarkBusyTitle.textContent = title;
+      quarkBusyPhase.textContent = phase || "";
+      quarkBusyBar.style.width = `${Math.max(2, Math.min(100, Math.round((pct || 0) * 100)))}%`;
+      quarkBusyOverlay.classList.remove("hidden");
+    }
+
+    function hideQuarkBusy() {
+      quarkBusyOverlay.classList.add("hidden");
+    }
+
+    function createQuarkEngine() {
+      'use strict';
+      const MAGIC = [0x51, 0x52, 0x4B, 0x01];
+      const LEVEL_NAMES = ['None', 'Low', 'Medium', 'High', 'Xhigh', 'MAX'];
+      class ByteWriter {
+        constructor(cap = 1024) { this.buf = new Uint8Array(cap); this.len = 0; }
+        ensure(add) {
+          const need = this.len + add;
+          if (need <= this.buf.length) return;
+          let cap = this.buf.length * 2;
+          while (cap < need) cap *= 2;
+          const nb = new Uint8Array(cap);
+          nb.set(this.buf.subarray(0, this.len));
+          this.buf = nb;
+        }
+        push(b) { if (this.len >= this.buf.length) this.ensure(1); this.buf[this.len++] = b & 0xFF; }
+        pushBytes(arr) { this.ensure(arr.length); this.buf.set(arr, this.len); this.len += arr.length; }
+        pushU32LE(v) {
+          this.ensure(4); const b = this.buf;
+          b[this.len++] = v & 0xFF; b[this.len++] = (v >>> 8) & 0xFF;
+          b[this.len++] = (v >>> 16) & 0xFF; b[this.len++] = (v >>> 24) & 0xFF;
+        }
+        pushVarInt(n) {
+          let v = Math.floor(Math.max(0, n));
+          while (v >= 0x80) { this.push((v % 128) | 0x80); v = Math.floor(v / 128); }
+          this.push(v & 0x7F);
+        }
+        toUint8Array() { return this.buf.slice(0, this.len); }
+      }
+      class ByteReader {
+        constructor(u8, offset = 0) { this.buf = u8; this.pos = offset; }
+        readU8() { if (this.pos >= this.buf.length) throw new Error('Unexpected EOF'); return this.buf[this.pos++]; }
+        readU32LE() {
+          if (this.pos + 4 > this.buf.length) throw new Error('Unexpected EOF');
+          const b = this.buf, p = this.pos; this.pos += 4;
+          return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0;
+        }
+        readVarInt() {
+          let res = 0, mult = 1;
+          for (let i = 0; i < 9; i++) {
+            const b = this.readU8(); res += (b & 0x7F) * mult;
+            if ((b & 0x80) === 0) return res; mult *= 128;
+          }
+          throw new Error('Invalid VarInt');
+        }
+        readBytes(len) {
+          if (this.pos + len > this.buf.length) throw new Error('Unexpected EOF');
+          const sub = this.buf.subarray(this.pos, this.pos + len); this.pos += len; return sub;
+        }
+      }
+      const CRC_TABLE = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        CRC_TABLE[i] = c >>> 0;
+      }
+      function crc32Update(crc, u8) {
+        let c = crc ^ 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+      const utf8Enc = new TextEncoder();
+      const utf8Dec = new TextDecoder();
+
+      function computeEntropy(u8) {
+        const n = u8.length; if (n === 0) return 0;
+        const step = n > 65536 ? Math.floor(n / 32768) : 1;
+        const freq = new Uint32Array(256); let cnt = 0;
+        for (let i = 0; i < n; i += step) { freq[u8[i]]++; cnt++; }
+        let h = 0;
+        for (let i = 0; i < 256; i++) if (freq[i] > 0) { const p = freq[i] / cnt; h -= p * Math.log2(p); }
+        return h;
+      }
+      function fastLzEncode(src) {
+        const n = src.length; if (n < 16) return null;
+        const head = new Int32Array(32768).fill(-1);
+        const out = new ByteWriter(n); let anchor = 0, i = 0; const limit = n - 5;
+        while (i < limit) {
+          const v = (src[i] | (src[i + 1] << 8) | (src[i + 2] << 16) | (src[i + 3] << 24)) >>> 0;
+          const h = (Math.imul(v, 2654435761) >>> 17);
+          const ref = head[h]; head[h] = i;
+          if (ref >= 0 && (i - ref) <= 65535 && src[ref] === src[i] && src[ref + 1] === src[i + 1] && src[ref + 2] === src[i + 2] && src[ref + 3] === src[i + 3]) {
+            let mlen = 4; const maxLen = n - i;
+            while (mlen < maxLen && src[ref + mlen] === src[i + mlen]) mlen++;
+            const litLen = i - anchor, mlCode = mlen - 4;
+            out.push(((litLen < 15 ? litLen : 15) << 4) | (mlCode < 15 ? mlCode : 15));
+            if (litLen >= 15) { let rem = litLen - 15; while (rem >= 255) { out.push(255); rem -= 255; } out.push(rem); }
+            if (litLen > 0) out.pushBytes(src.subarray(anchor, i));
+            const off = i - ref; out.push(off & 0xFF); out.push((off >>> 8) & 0xFF);
+            if (mlCode >= 15) { let rem = mlCode - 15; while (rem >= 255) { out.push(255); rem -= 255; } out.push(rem); }
+            i += mlen; anchor = i; if (out.len >= n) return null;
+          } else i++;
+        }
+        const lastLit = n - anchor;
+        out.push((lastLit < 15 ? lastLit : 15) << 4);
+        if (lastLit >= 15) { let rem = lastLit - 15; while (rem >= 255) { out.push(255); rem -= 255; } out.push(rem); }
+        if (lastLit > 0) out.pushBytes(src.subarray(anchor, n));
+        return out.len < n ? out.toUint8Array() : null;
+      }
+      function fastLzDecode(src, expectedLen) {
+        const out = new Uint8Array(expectedLen); let ip = 0, op = 0; const slen = src.length;
+        while (ip < slen) {
+          const tok = src[ip++]; let litLen = tok >>> 4;
+          if (litLen === 15) { let b; do { b = src[ip++]; litLen += b; } while (b === 255); }
+          if (litLen > 0) { out.set(src.subarray(ip, ip + litLen), op); ip += litLen; op += litLen; }
+          if (ip >= slen) break;
+          const off = src[ip] | (src[ip + 1] << 8); ip += 2;
+          let mlen = (tok & 0x0F) + 4;
+          if ((tok & 0x0F) === 15) { let b; do { b = src[ip++]; mlen += b; } while (b === 255); }
+          let ref = op - off; for (let k = 0; k < mlen; k++) out[op++] = out[ref++];
+        }
+        if (op !== expectedLen) throw new Error('FAST_LZ decode mismatch');
+        return out;
+      }
+      function ransEncodeBytes(data) {
+        const n = data.length; const w = new ByteWriter(n + 128); w.pushVarInt(n);
+        if (n === 0) return w.toUint8Array();
+        const M = 4096, RANS_L = 1 << 22; const counts = new Uint32Array(256);
+        for (let i = 0; i < n; i++) counts[data[i]]++;
+        const nz = []; for (let s = 0; s < 256; s++) if (counts[s] > 0) nz.push(s);
+        if (nz.length === 1) { w.push(1); w.push(nz[0]); return w.toUint8Array(); }
+        const F = new Uint16Array(256); let used = 0;
+        for (let k = 0; k < nz.length; k++) { const s = nz[k]; const f = Math.max(1, Math.floor((counts[s] * M) / n)); F[s] = f; used += f; }
+        let diff = M - used;
+        if (diff > 0) { let best = nz[0]; for (let k = 1; k < nz.length; k++) if (counts[nz[k]] > counts[best]) best = nz[k]; F[best] += diff; }
+        else if (diff < 0) { const sorted = nz.slice().sort((a, b) => F[b] - F[a]); let idx = 0; while (diff < 0) { const s = sorted[idx++ % sorted.length]; if (F[s] > 1) { F[s]--; diff++; } } }
+        const C = new Uint16Array(256); let acc = 0; for (let s = 0; s < 256; s++) { C[s] = acc; acc += F[s]; }
+        const rOut = new ByteWriter(n + 16); let x = RANS_L;
+        for (let i = n - 1; i >= 0; i--) {
+          const s = data[i], f = F[s], xMax = f * 262144;
+          while (x >= xMax) { rOut.push(x & 0xFF); x = Math.floor(x / 256); }
+          x = Math.floor(x / f) * M + (x % f) + C[s];
+        }
+        rOut.push(x & 0xFF); rOut.push((x >>> 8) & 0xFF); rOut.push((x >>> 16) & 0xFF); rOut.push((x >>> 24) & 0xFF);
+        const payloadLen = rOut.len;
+        if (payloadLen + 33 + nz.length * 2 >= n) { w.push(0); w.pushBytes(data); return w.toUint8Array(); }
+        w.push(2); const mask = new Uint8Array(32);
+        for (let k = 0; k < nz.length; k++) mask[nz[k] >>> 3] |= (1 << (nz[k] & 7));
+        w.pushBytes(mask); for (let k = 0; k < nz.length; k++) w.pushVarInt(F[nz[k]] - 1);
+        w.pushVarInt(payloadLen); w.ensure(payloadLen);
+        for (let i = payloadLen - 1; i >= 0; i--) w.buf[w.len++] = rOut.buf[i];
+        return w.toUint8Array();
+      }
+      function ransDecodeBytes(reader) {
+        const n = reader.readVarInt(); if (n === 0) return new Uint8Array(0);
+        const mode = reader.readU8();
+        if (mode === 0) return reader.readBytes(n).slice();
+        if (mode === 1) { const b = reader.readU8(); const out = new Uint8Array(n); out.fill(b); return out; }
+        const M = 4096, RANS_L = 1 << 22; const mask = reader.readBytes(32);
+        const F = new Uint16Array(256), C = new Uint16Array(256), slotToSym = new Uint8Array(M);
+        let acc = 0;
+        for (let s = 0; s < 256; s++) {
+          if (mask[s >>> 3] & (1 << (s & 7))) {
+            const f = reader.readVarInt() + 1; F[s] = f; C[s] = acc;
+            for (let k = 0; k < f; k++) slotToSym[acc + k] = s; acc += f;
+          }
+        }
+        const payloadLen = reader.readVarInt(); const stream = reader.readBytes(payloadLen);
+        let x = ((stream[0] << 24) | (stream[1] << 16) | (stream[2] << 8) | stream[3]) >>> 0;
+        let pos = 4; const out = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+          const slot = x & 4095, s = slotToSym[slot]; out[i] = s;
+          x = F[s] * (x >>> 12) + slot - C[s];
+          while (x < RANS_L && pos < payloadLen) x = ((x << 8) | stream[pos++]) >>> 0;
+        }
+        return out;
+      }
+      function distToSlot(dist) {
+        const d = dist - 1; if (d < 4) return { slot: d, extraBits: 0, extraVal: 0 };
+        const msb = 31 - Math.clz32(d); const extraBits = msb - 1;
+        return { slot: (msb << 1) + ((d >>> extraBits) & 1), extraBits, extraVal: d & ((1 << extraBits) - 1) };
+      }
+      function slotToDistBase(slot) {
+        if (slot < 4) return { base: slot + 1, extraBits: 0 };
+        const extraBits = (slot >>> 1) - 1;
+        return { base: ((2 | (slot & 1)) << extraBits) + 1, extraBits };
+      }
+      function lzssRansEncode(src, maxChain = 20) {
+        const n = src.length; if (n < 32) return null;
+        const WIN = 65536, WIN_MASK = WIN - 1, HASH_SIZE = 32768;
+        const head = new Int32Array(HASH_SIZE).fill(-1);
+        const prev = new Int32Array(WIN).fill(-1);
+        const hash3 = (p) => (((src[p] << 10) ^ (src[p + 1] << 5) ^ src[p + 2]) & (HASH_SIZE - 1));
+        const ins = (p) => { if (p + 2 >= n) return; const h = hash3(p); prev[p & WIN_MASK] = head[h]; head[h] = p; };
+        const find = (p, mc) => {
+          if (p + 2 >= n) return { len: 0, dist: 0 };
+          let cur = head[hash3(p)], bestLen = 2, bestDist = 0, steps = 0; const maxLen = Math.min(258, n - p);
+          while (cur >= 0 && p - cur <= WIN && steps < mc) {
+            if (src[cur + bestLen] === src[p + bestLen] && src[cur] === src[p] && src[cur + 1] === src[p + 1] && src[cur + 2] === src[p + 2]) {
+              let l = 3; while (l < maxLen && src[cur + l] === src[p + l]) l++;
+              if (l > bestLen) { bestLen = l; bestDist = p - cur; if (bestLen >= 128) break; }
+            }
+            cur = prev[cur & WIN_MASK]; steps++;
+          }
+          return bestLen >= 3 ? { len: bestLen, dist: bestDist } : { len: 0, dist: 0 };
+        };
+        const cmds = new ByteWriter(n >>> 1), lits = new ByteWriter(n >>> 1), dSlots = new ByteWriter(n >>> 2), ebOut = new ByteWriter(n >>> 2);
+        let bitBuf = 0, bitCnt = 0;
+        const pushBits = (val, bits) => {
+          if (!bits) return; bitBuf |= (val << bitCnt); bitCnt += bits;
+          while (bitCnt >= 8) { ebOut.push(bitBuf & 0xFF); bitBuf >>>= 8; bitCnt -= 8; }
+        };
+        let litRun = 0;
+        const flushLits = () => { while (litRun > 0) { const c = Math.min(128, litRun); cmds.push(c - 1); litRun -= c; } };
+        let i = 0;
+        while (i < n) {
+          let m = find(i, maxChain); ins(i);
+          if (m.len >= 3 && m.len < 64 && i + 1 < n) {
+            const m2 = find(i + 1, maxChain >>> 1);
+            if (m2.len > m.len + 1) { lits.push(src[i++]); litRun++; ins(i); m = m2; }
+          }
+          if (m.len >= 3) {
+            flushLits();
+            if (m.len <= 129) cmds.push(128 + (m.len - 3));
+            else { cmds.push(255); cmds.push(m.len - 130); }
+            const ds = distToSlot(m.dist); dSlots.push(ds.slot); pushBits(ds.extraVal, ds.extraBits);
+            for (let k = 1; k < m.len; k++) ins(i + k);
+            i += m.len;
+          } else { lits.push(src[i++]); litRun++; }
+        }
+        flushLits(); if (bitCnt > 0) ebOut.push(bitBuf & 0xFF);
+        const out = new ByteWriter(n);
+        out.pushBytes(ransEncodeBytes(cmds.toUint8Array()));
+        out.pushBytes(ransEncodeBytes(lits.toUint8Array()));
+        out.pushBytes(ransEncodeBytes(dSlots.toUint8Array()));
+        const eb = ebOut.toUint8Array(); out.pushVarInt(eb.length); out.pushBytes(eb);
+        return out.len < n ? out.toUint8Array() : null;
+      }
+      function lzssRansDecode(src, expectedLen) {
+        const r = new ByteReader(src);
+        const cmds = ransDecodeBytes(r), lits = ransDecodeBytes(r), dSlots = ransDecodeBytes(r);
+        const ebLen = r.readVarInt(), eb = r.readBytes(ebLen);
+        let bitBuf = 0, bitCnt = 0, ebPos = 0;
+        const readBits = (bits) => {
+          if (!bits) return 0;
+          while (bitCnt < bits) { bitBuf |= (ebPos < ebLen ? eb[ebPos++] : 0) << bitCnt; bitCnt += 8; }
+          const val = bitBuf & ((1 << bits) - 1); bitBuf >>>= bits; bitCnt -= bits; return val;
+        };
+        const out = new Uint8Array(expectedLen); let op = 0, lp = 0, dp = 0, cp = 0;
+        while (cp < cmds.length) {
+          const c = cmds[cp++];
+          if (c < 128) { const cnt = c + 1; out.set(lits.subarray(lp, lp + cnt), op); lp += cnt; op += cnt; }
+          else {
+            const mlen = c === 255 ? (130 + cmds[cp++]) : (c - 128 + 3);
+            const info = slotToDistBase(dSlots[dp++]);
+            const dist = info.base + readBits(info.extraBits);
+            let ref = op - dist; for (let k = 0; k < mlen; k++) out[op++] = out[ref++];
+          }
+        }
+        if (op !== expectedLen) throw new Error('LZSS_RANS decode mismatch');
+        return out;
+      }
+
+      function compressArchive(files, options = {}, onProgress = null) {
+        const level = Math.max(0, Math.min(5, options.level ?? 2));
+        if (onProgress) onProgress({ phase: `QUARK Lv.${level} (${LEVEL_NAMES[level]}) 準備中...`, progress: 0.05 });
+        let crc = 0, totalLen = 0;
+        for (const f of files) { totalLen += f.data.length; crc = crc32Update(crc, f.data); }
+        const metaW = new ByteWriter(files.length * 48 + 64);
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const pb = utf8Enc.encode(f.path);
+          metaW.pushVarInt(pb.length); metaW.pushBytes(pb);
+          metaW.pushVarInt(f.data.length); metaW.pushVarInt(f.mtime || Date.now());
+          metaW.pushVarInt(i); metaW.push(0); metaW.pushVarInt(f.data.length);
+        }
+        const metaRaw = metaW.toUint8Array();
+        const solidBuf = new Uint8Array(totalLen);
+        let off = 0;
+        for (const f of files) { solidBuf.set(f.data, off); off += f.data.length; }
+
+        const maxChunk = 512 * 1024;
+        const chunks = [];
+        if (solidBuf.length === 0) chunks.push(new Uint8Array(0));
+        else for (let p = 0; p < solidBuf.length; p += maxChunk) chunks.push(solidBuf.subarray(p, Math.min(solidBuf.length, p + maxChunk)));
+
+        const chainByLv = [0, 0, 20, 48, 96, 160];
+        const encoded = [];
+        for (let ci = 0; ci < chunks.length; ci++) {
+          const ch = chunks[ci];
+          if (onProgress) onProgress({ phase: `QUARK Lv.${level} (${LEVEL_NAMES[level]}) 圧縮中... (${ci + 1}/${chunks.length})`, progress: 0.1 + 0.85 * (ci / chunks.length) });
+          let algoId = 0, payload = ch;
+          if (level >= 1 && ch.length > 0 && computeEntropy(ch) < 7.95) {
+            const f1 = fastLzEncode(ch);
+            if (f1 && f1.length < payload.length) { algoId = 1; payload = f1; }
+            if (level >= 2) {
+              const f2 = lzssRansEncode(ch, chainByLv[level]);
+              if (f2 && f2.length < payload.length) { algoId = 2; payload = f2; }
+            }
+          }
+          encoded.push({ rawLen: ch.length, algoId, payload });
+        }
+
+        const out = new ByteWriter(totalLen + metaRaw.length + 64);
+        out.pushBytes(MAGIC);
+        out.push((level & 7) | 8 | 16);
+        out.pushVarInt(files.length);
+        out.push(0); out.pushVarInt(metaRaw.length); out.pushVarInt(metaRaw.length); out.pushBytes(metaRaw);
+        out.pushVarInt(encoded.length);
+        for (const e of encoded) {
+          out.pushVarInt(e.rawLen); out.pushVarInt(e.payload.length); out.push(e.algoId); out.pushBytes(e.payload);
+        }
+        out.pushU32LE(crc);
+        if (onProgress) onProgress({ phase: '圧縮完了', progress: 1 });
+        return { archive: out.toUint8Array() };
+      }
+
+      function decompressArchive(archiveU8, onProgress = null) {
+        const r = new ByteReader(archiveU8);
+        for (let i = 0; i < 4; i++) if (r.readU8() !== MAGIC[i]) throw new Error('Invalid QUARK archive');
+        const flags = r.readU8();
+        const fileCount = r.readVarInt();
+        const metaMode = r.readU8();
+        const metaRawLen = r.readVarInt();
+        const metaCompLen = r.readVarInt();
+        const metaComp = r.readBytes(metaCompLen);
+        const metaRaw = metaMode === 1 ? lzssRansDecode(metaComp, metaRawLen) : metaComp;
+        const mr = new ByteReader(metaRaw);
+        const metas = []; let totalLen = 0;
+        for (let i = 0; i < fileCount; i++) {
+          const plen = mr.readVarInt(); const path = utf8Dec.decode(mr.readBytes(plen));
+          const origSize = mr.readVarInt(); const mtime = mr.readVarInt();
+          const origIndex = mr.readVarInt(); mr.readU8(); const filteredSize = mr.readVarInt();
+          totalLen += origSize; metas.push({ path, origSize, mtime, origIndex, filteredSize });
+        }
+        const chunkCount = r.readVarInt();
+        const streamBuf = new Uint8Array(totalLen); let sp = 0;
+        for (let ci = 0; ci < chunkCount; ci++) {
+          if (onProgress) onProgress({ phase: `QUARK 展開中... (${ci + 1}/${chunkCount})`, progress: 0.1 + 0.85 * (ci / chunkCount) });
+          const rawLen = r.readVarInt(), compLen = r.readVarInt(), algoId = r.readU8();
+          const payload = r.readBytes(compLen);
+          const dec = algoId === 0 ? payload : (algoId === 1 ? fastLzDecode(payload, rawLen) : lzssRansDecode(payload, rawLen));
+          streamBuf.set(dec, sp); sp += rawLen;
+        }
+        const storedCrc = (flags & 16) ? r.readU32LE() : 0;
+        let calcCrc = 0, fp = 0; const files = [];
+        for (const m of metas) {
+          const data = streamBuf.slice(fp, fp + m.origSize); fp += m.origSize;
+          calcCrc = crc32Update(calcCrc, data);
+          files.push({ path: m.path, data, mtime: m.mtime, origIndex: m.origIndex });
+        }
+        if ((flags & 16) && calcCrc !== storedCrc) throw new Error('QUARK CRC32 mismatch');
+        if (onProgress) onProgress({ phase: '展開完了', progress: 1 });
+        return { files };
+      }
+      return { compressArchive, decompressArchive, LEVEL_NAMES };
+    }
+
+    const LocalQuark = createQuarkEngine();
+
+    function runQuarkTask(taskType, payload, busyTitle) {
+      return new Promise((resolve, reject) => {
+        showQuarkBusy(busyTitle, "処理中…", 0.05);
+        const onProgress = (p) => showQuarkBusy(busyTitle, p.phase || "処理中…", p.progress || 0.5);
+        setTimeout(() => {
+          try {
+            if (taskType === "compress") {
+              const res = LocalQuark.compressArchive(payload.files, payload.options, onProgress);
+              hideQuarkBusy();
+              resolve(res);
+            } else {
+              const res = LocalQuark.decompressArchive(payload.archive, onProgress);
+              hideQuarkBusy();
+              resolve(res);
+            }
+          } catch (err) {
+            hideQuarkBusy();
+            reject(err);
+          }
+        }, 25);
+      });
+    }
+
+    async function saveProjectRecord(project) {
+      const enc = new TextEncoder();
+      const versionsMeta = project.versions.map((v) => ({
+        id: v.id,
+        name: v.name,
+        mime: v.mime || "text/plain;charset=utf-8",
+        archived: !!v.archived,
+        createdAt: v.createdAt || Date.now(),
+        size: v.content !== undefined ? new Blob([v.content]).size : (v.size || 0),
+        lines: v.content !== undefined ? countLines(v.content) : (v.lines || 0)
+      }));
+
+      if (state.explorerMode && state.quarkLevel > 0) {
+        const files = project.versions.map((v) => ({
+          path: v.id,
+          data: enc.encode(v.content || ""),
+          mtime: v.createdAt || Date.now()
+        }));
+        const res = await runQuarkTask(
+          "compress",
+          { files, options: { level: state.quarkLevel } },
+          `QUARK 圧縮中… (Lv.${state.quarkLevel})`
+        );
+        const stored = {
+          ...project,
+          quarkLevel: state.quarkLevel,
+          quarkArchive: res.archive,
+          versions: versionsMeta
+        };
+        await dbPut("projects", stored);
+      } else {
+        const stored = {
+          ...project,
+          quarkLevel: 0,
+          quarkArchive: null,
+          versions: project.versions.map((v, idx) => ({
+            ...versionsMeta[idx],
+            content: v.content || ""
+          }))
+        };
+        await dbPut("projects", stored);
+      }
+    }
+
+    async function loadProjectWithContents(projectId) {
+      const project = await dbGet("projects", projectId);
+      if (!project) return null;
+      if (project.quarkArchive) {
+        const res = await runQuarkTask(
+          "decompress",
+          { archive: new Uint8Array(project.quarkArchive) },
+          "QUARK 展開中…"
+        );
+        const dec = new TextDecoder();
+        const map = new Map();
+        for (const f of res.files) {
+          map.set(f.path, dec.decode(f.data));
+        }
+        return {
+          ...project,
+          versions: project.versions.map((v) => ({
+            ...v,
+            content: map.has(v.id) ? map.get(v.id) : (v.content || "")
+          }))
+        };
+      }
+      return project;
+    }
 
     openExplorerFromInfoBtn.addEventListener("click", () => {
       closeInfoModal();
@@ -2684,7 +3276,10 @@
         `;
         bindTapAndLongPress(
           div,
-          () => loadProjectIntoEditor(p),
+          async () => {
+            const full = await loadProjectWithContents(p.id);
+            if (full) loadProjectIntoEditor(full);
+          },
           () => openVersionOverlay(p.id)
         );
         expList.appendChild(div);
@@ -2803,13 +3398,13 @@
           }
         ]
       };
-      await dbPut("projects", project);
+      await saveProjectRecord(project);
       closeCreateProjectModal();
       loadProjectIntoEditor(project);
     });
 
     async function addVersionToProject(projectId, verName, content, mime, truncateAfterActive = false) {
-      const project = await dbGet("projects", projectId);
+      const project = await loadProjectWithContents(projectId);
       if (!project) return;
       if (truncateAfterActive && project.activeVersionId) {
         const activeIdx = project.versions.findIndex((v) => v.id === project.activeVersionId);
@@ -2828,7 +3423,7 @@
       });
       project.activeVersionId = verId;
       project.updatedAt = Date.now();
-      await dbPut("projects", project);
+      await saveProjectRecord(project);
     }
 
     // バージョン履歴画面
@@ -2878,10 +3473,12 @@
         if (v.archived) badges.push('<span class="pill pill-lock">🔒 保管中</span>');
 
         const dateStr = new Date(v.createdAt).toLocaleString("ja-JP");
+        const verKb = v.content !== undefined ? calcKb(v.content) : ((v.size || 0) / 1024).toFixed(1);
+        const verLines = v.content !== undefined ? countLines(v.content) : (v.lines || 0);
         div.innerHTML = `
           <div class="exp-item-main">
             <div class="exp-item-title">${bulkMode ? (isSelected ? "☑️ " : "⬜ ") : ""}${escapeHtml(v.name)} ${badges.join(" ")}</div>
-            <div class="exp-item-meta">${dateStr} / ${calcKb(v.content)} KB / ${countLines(v.content)} 行</div>
+            <div class="exp-item-meta">${dateStr} / ${verKb} KB / ${verLines} 行</div>
           </div>
         `;
 
@@ -2904,7 +3501,8 @@
             }
             // 現在のバージョンをタップした場合はプロジェクト選択と同じくエディタへ読み込んで閉じる
             if (v.id === project.activeVersionId) {
-              loadProjectIntoEditor(project);
+              const full = await loadProjectWithContents(project.id);
+              if (full) loadProjectIntoEditor(full);
               exitBulkMode();
               versionOverlay.classList.add("hidden");
               return;
@@ -2913,7 +3511,8 @@
             project.activeVersionId = v.id;
             await dbPut("projects", project);
             if (state.activeProjectId === project.id) {
-              loadProjectIntoEditor(project);
+              const full = await loadProjectWithContents(project.id);
+              if (full) loadProjectIntoEditor(full);
             }
             await renderVersionList(false);
           },
@@ -2948,7 +3547,7 @@
     });
 
     verActDownloadBtn.addEventListener("click", async () => {
-      const project = await dbGet("projects", viewingProjectId);
+      const project = await loadProjectWithContents(viewingProjectId);
       if (!project) return;
       const v = project.versions.find((x) => x.id === actionTargetVersionId);
       if (!v) return;
@@ -2981,7 +3580,7 @@
     });
 
     verActDeleteBtn.addEventListener("click", async () => {
-      const project = await dbGet("projects", viewingProjectId);
+      const project = await loadProjectWithContents(viewingProjectId);
       if (!project) return;
       const v = project.versions.find((x) => x.id === actionTargetVersionId);
       if (!v || v.archived) return;
@@ -2994,7 +3593,7 @@
       if (project.activeVersionId === v.id) {
         project.activeVersionId = project.versions[project.versions.length - 1].id;
       }
-      await dbPut("projects", project);
+      await saveProjectRecord(project);
       verActionModal.classList.add("hidden");
       renderVersionList(false);
     });
@@ -3073,16 +3672,22 @@
       if (!project) return;
 
       if (bulkMode === "delete") {
-        const remaining = project.versions.filter((v) => !bulkSelectedIds.has(v.id) || v.archived);
+        const full = await loadProjectWithContents(viewingProjectId);
+        if (!full) return;
+        const remaining = full.versions.filter((v) => !bulkSelectedIds.has(v.id) || v.archived);
         if (remaining.length === 0) {
           alert("すべてのバージョンを削除することはできません。最低1つは残してください。");
           return;
         }
         if (!confirm(`選択した ${bulkSelectedIds.size} 件のバージョンを削除しますか？`)) return;
-        project.versions = remaining;
-        if (!project.versions.some((v) => v.id === project.activeVersionId)) {
-          project.activeVersionId = project.versions[project.versions.length - 1].id;
+        full.versions = remaining;
+        if (!full.versions.some((v) => v.id === full.activeVersionId)) {
+          full.activeVersionId = full.versions[full.versions.length - 1].id;
         }
+        await saveProjectRecord(full);
+        exitBulkMode();
+        renderVersionList(false);
+        return;
       } else if (bulkMode === "archive") {
         for (const v of project.versions) {
           if (bulkSelectedIds.has(v.id)) {
@@ -3090,7 +3695,9 @@
           }
         }
       } else if (bulkMode === "download") {
-        const targets = project.versions.filter((v) => bulkSelectedIds.has(v.id));
+        const full = await loadProjectWithContents(viewingProjectId);
+        if (!full) return;
+        const targets = full.versions.filter((v) => bulkSelectedIds.has(v.id));
         targets.forEach((v, idx) => {
           setTimeout(() => {
             triggerDownload(v.content, v.name, v.mime || "text/plain;charset=utf-8");
