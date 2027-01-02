@@ -1008,10 +1008,6 @@
               <span class="export-choice-title">通常2ファイル形式（.js）</span>
               <span class="export-choice-desc">Node.js・Webアプリ・GAS向け。applyAIPatch(元テキスト, 差分テキスト) 関数としてそのまま呼び出せます。</span>
             </button>
-            <button id="downloadVerifierPyBtn" class="export-choice-btn" type="button">
-              <span class="export-choice-title">AI自己検証用スクリプト（aipatch_verifier.py）</span>
-              <span class="export-choice-desc">Gemini等のAIに元ファイルと一緒に添付して使うPython検証機。出力前にAI自身でパッチ適用テストを実行させられます。</span>
-            </button>
           </div>
         </div>
       </div>
@@ -1091,6 +1087,28 @@
         <button id="verActArchiveBtn" class="btn-secondary" type="button">バージョンを保管</button>
         <button id="verActRenameBtn" class="btn-secondary" type="button">バージョンの名前を変更</button>
         <button id="verActDeleteBtn" class="btn-danger" type="button">バージョンを削除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI事前検証スクリプト(aipatch_verifier.py)ダウンロード案内モーダル -->
+  <div id="verifierPromptModal" class="modal-backdrop hidden" style="z-index:1300;">
+    <div class="modal-panel" style="max-width:440px;">
+      <div class="modal-header">
+        <h2>プロンプトをコピーしました！</h2>
+        <button id="closeVerifierModalBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+      <div class="modal-section" style="margin-bottom:12px;">
+        <p style="margin:0;">
+          検証用ファイル（<strong>aipatch_verifier.py</strong>）を元ファイルと一緒にAIへ添付すると、AIが自分で適用テストを実行し、<strong>エラーが0件になってから</strong>差分ファイルを出力してくれます。
+        </p>
+        <p style="margin:8px 0 0;color:var(--muted);font-size:0.82rem;">
+          ダウンロードしますか？
+        </p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;">
+        <button id="skipVerifierDownloadBtn" class="btn-secondary" type="button">今はしない</button>
+        <button id="downloadVerifierPyBtn" class="btn-primary" type="button">aipatch_verifier.py をダウンロード</button>
       </div>
     </div>
   </div>
@@ -2247,7 +2265,6 @@
         "5. RENAME: Sets the output download filename (omit <#TARGET#>, write only the new filename inside <#CONTENT#>).",
         "Rules:",
         "- CRITICAL: Always create and return a downloadable .txt file. Do NOT paste patches in chat or code fences. If you cannot create a .txt file, stop and wait for the next prompt instead of outputting text or code.",
-        "- If `aipatch_verifier.py` is attached, you MUST run it in your code execution environment to verify your generated patch against the original file BEFORE outputting the final .txt file. If any patch fails verification, fix it and re-run until all patches pass.",
         "- Put every tag (<#PATCH:...#>, <#TARGET#>, <#CONTENT#>, <#END#>) at the start of a line.",
         "- Do NOT escape characters (write raw code directly without extra backslashes).",
         "- Without :N, TARGET must match exactly 1 unique location in the original file (include 2-3 surrounding lines if needed).",
@@ -2255,6 +2272,7 @@
         "- Use RENAME to set a concise filename written in the user's language that shows BOTH which code/project is being updated AND the SINGLE biggest/most important change from this update (e.g. for English: game_add_online_match.html, patcher_fix_copy_bug.html; for Japanese: ゲーム_オンライン対戦追加.html, パッチャー_コピー不具合修正.html). Do NOT use version numbers like _v2 or _v3. Even if there are multiple changes, ALWAYS pick only the single biggest change for the filename and never list multiple edits.",
         "- Patches are applied sequentially from top to bottom.",
         "- Do NOT change anything unrelated to the requested edits.",
+        "- SELF-VERIFICATION: If aipatch_verifier.py is attached in the conversation, you MUST run it against the original file and your generated patch BEFORE outputting the final .txt file. If any patch fails, fix it and re-run until 0 errors are reported.",
         "Format examples:",
         "<#PATCH:RENAME#>",
         "<#CONTENT#>",
@@ -2292,7 +2310,175 @@
       const ok = await copyToClipboard(promptText);
       if (ok) {
         flashCopiedButton(copySpecBtn);
+        verifierPromptModal.classList.remove("hidden");
       }
+    });
+
+    // AI事前検証スクリプト (aipatch_verifier.py) モーダル＆生成
+    const verifierPromptModal = $("verifierPromptModal");
+    const closeVerifierModalBtn = $("closeVerifierModalBtn");
+    const skipVerifierDownloadBtn = $("skipVerifierDownloadBtn");
+    const downloadVerifierPyBtn = $("downloadVerifierPyBtn");
+
+    function closeVerifierModal() {
+      verifierPromptModal.classList.add("hidden");
+    }
+
+    closeVerifierModalBtn.addEventListener("click", closeVerifierModal);
+    skipVerifierDownloadBtn.addEventListener("click", closeVerifierModal);
+    verifierPromptModal.addEventListener("click", (e) => {
+      if (e.target === verifierPromptModal) {
+        closeVerifierModal();
+      }
+    });
+
+    function buildVerifierPy() {
+      return [
+        "#!/usr/bin/env python3",
+        '"""AIPATCH v1 Verifier for AI self-check (Python 3 standard library only)."""',
+        "import re",
+        "import sys",
+        "from pathlib import Path",
+        "",
+        "RE_PATCH_START = re.compile(r'^<#\\s*PATCH\\s*:\\s*(REPLACE|INSERT_AFTER|INSERT_BEFORE|DELETE|RENAME)(?:\\s*:\\s*(\\d+))?\\s*#>\\s*$')",
+        "RE_TARGET = re.compile(r'^<#\\s*TARGET\\s*#>\\s*$')",
+        "RE_CONTENT = re.compile(r'^<#\\s*CONTENT\\s*#>\\s*$')",
+        "RE_END = re.compile(r'^<#\\s*END\\s*#>\\s*$')",
+        "",
+        "def parse_patches(raw_text: str):",
+        "    clean = raw_text.lstrip('\\ufeff').replace('\\r\\n', '\\n').replace('\\r', '\\n')",
+        "    lines = clean.split('\\n')",
+        "    patches, errors = [], []",
+        "    mode, current = 'OUTSIDE', None",
+        "    for i, line in enumerate(lines, 1):",
+        "        if mode == 'OUTSIDE':",
+        "            m = RE_PATCH_START.match(line)",
+        "            if m:",
+        "                expected = int(m.group(2)) if m.group(2) else 1",
+        "                if m.group(1) != 'RENAME' and expected < 1:",
+        "                    errors.append(f'Line {i}: Invalid match count for patch #{len(patches)+1}')",
+        "                    continue",
+        "                current = {'id': len(patches)+1, 'type': m.group(1), 'expected': expected, 'target': [], 'content': []}",
+        "                mode = 'EXPECT_CONTENT' if m.group(1) == 'RENAME' else 'EXPECT_TARGET'",
+        "        elif mode == 'EXPECT_CONTENT':",
+        "            if RE_CONTENT.match(line): mode = 'CONTENT'",
+        "            elif line.strip() == '': continue",
+        "            else:",
+        "                errors.append(f'Line {i}: Missing <#CONTENT#> for patch #{current[\"id\"]} (RENAME)')",
+        "                current, mode = None, 'OUTSIDE'",
+        "        elif mode == 'EXPECT_TARGET':",
+        "            if RE_TARGET.match(line): mode = 'TARGET'",
+        "            elif line.strip() == '': continue",
+        "            else:",
+        "                errors.append(f'Line {i}: Missing <#TARGET#> for patch #{current[\"id\"]}')",
+        "                current, mode = None, 'OUTSIDE'",
+        "        elif mode == 'TARGET':",
+        "            if RE_CONTENT.match(line): mode = 'CONTENT'",
+        "            elif RE_END.match(line):",
+        "                if current['type'] == 'DELETE': patches.append(current)",
+        "                else: errors.append(f'Line {i}: Missing <#CONTENT#> for patch #{current[\"id\"]}')",
+        "                current, mode = None, 'OUTSIDE'",
+        "            else: current['target'].append(line)",
+        "        elif mode == 'CONTENT':",
+        "            if RE_END.match(line):",
+        "                patches.append(current)",
+        "                current, mode = None, 'OUTSIDE'",
+        "            else: current['content'].append(line)",
+        "    if mode != 'OUTSIDE' and current:",
+        "        errors.append(f'Patch #{current[\"id\"]} ({current[\"type\"]}) is not closed with <#END#>')",
+        "    return patches, errors",
+        "",
+        "def find_all_exact(text: str, target: str):",
+        "    indices, pos = [], 0",
+        "    while True:",
+        "        idx = text.find(target, pos)",
+        "        if idx == -1: break",
+        "        indices.append(idx)",
+        "        pos = idx + len(target)",
+        "    return indices",
+        "",
+        "def find_all_trimmed_lines(src_lines, tgt_lines):",
+        "    n = len(tgt_lines)",
+        "    if n == 0: return []",
+        "    t_trim = [l.strip() for l in tgt_lines]",
+        "    return [i for i in range(len(src_lines) - n + 1) if [src_lines[i+j].strip() for j in range(n)] == t_trim]",
+        "",
+        "def apply_single_patch(text: str, patch: dict, allow_fuzzy: bool = True):",
+        "    target = '\\n'.join(patch['target'])",
+        "    content = '\\n'.join(patch['content'])",
+        "    expected = patch['expected']",
+        "    ptype = patch['type']",
+        "    if not target:",
+        "        return False, text, 'TARGET is empty'",
+        "    exact = find_all_exact(text, target)",
+        "    if len(exact) == expected:",
+        "        nxt = text",
+        "        for idx in reversed(exact):",
+        "            end = idx + len(target)",
+        "            b_bound = (idx == 0 or nxt[idx - 1] == '\\n')",
+        "            a_bound = (end == len(nxt) or nxt[end] == '\\n')",
+        "            if ptype == 'REPLACE': nxt = nxt[:idx] + content + nxt[end:]",
+        "            elif ptype == 'INSERT_AFTER': nxt = nxt[:end] + ('\\n' + content if a_bound else content) + nxt[end:]",
+        "            elif ptype == 'INSERT_BEFORE': nxt = nxt[:idx] + (content + '\\n' if b_bound else content) + nxt[idx:]",
+        "            elif ptype == 'DELETE':",
+        "                if b_bound and end < len(nxt) and nxt[end] == '\\n': nxt = nxt[:idx] + nxt[end+1:]",
+        "                elif idx > 0 and nxt[idx-1] == '\\n' and end == len(nxt): nxt = nxt[:idx-1]",
+        "                else: nxt = nxt[:idx] + nxt[end:]",
+        "        return True, nxt, 'OK (exact)'",
+        "    if exact:",
+        "        return False, text, f'Matched {len(exact)} locations (expected {expected})'",
+        "    if allow_fuzzy:",
+        "        src_lines = text.split('\\n')",
+        "        fuzzy = find_all_trimmed_lines(src_lines, patch['target'])",
+        "        if len(fuzzy) == expected:",
+        "            tlen = len(patch['target'])",
+        "            for start in reversed(fuzzy):",
+        "                if ptype == 'REPLACE': src_lines[start:start+tlen] = patch['content']",
+        "                elif ptype == 'INSERT_AFTER': src_lines[start+tlen:start+tlen] = patch['content']",
+        "                elif ptype == 'INSERT_BEFORE': src_lines[start:start] = patch['content']",
+        "                elif ptype == 'DELETE': del src_lines[start:start+tlen]",
+        "            return True, '\\n'.join(src_lines), 'OK (fuzzy indent)'",
+        "        if fuzzy:",
+        "            return False, text, f'Matched {len(fuzzy)} locations (indent-insensitive, expected {expected})'",
+        "    return False, text, 'TARGET not found'",
+        "",
+        "def verify_patch(original_text: str, patch_text: str, allow_fuzzy: bool = True):",
+        "    working = original_text.replace('\\r\\n', '\\n').replace('\\r', '\\n')",
+        "    patches, errors = parse_patches(patch_text)",
+        "    if not patches and not errors:",
+        "        return False, ['No valid <#PATCH:...#> blocks found'], working",
+        "    for p in patches:",
+        "        if p['type'] == 'RENAME':",
+        "            cand = next((l.strip() for l in p['content'] if l.strip()), '')",
+        "            if not cand or re.search(r'[\\\\/:*?\"<>|]', cand):",
+        "                errors.append(f'Patch #{p[\"id\"]} (RENAME): Invalid or empty filename')",
+        "            continue",
+        "        ok, working, msg = apply_single_patch(working, p, allow_fuzzy)",
+        "        if not ok:",
+        "            errors.append(f'Patch #{p[\"id\"]} ({p[\"type\"]}): {msg}')",
+        "    return len(errors) == 0, errors, working",
+        "",
+        "if __name__ == '__main__':",
+        "    if len(sys.argv) < 3:",
+        "        print('Usage: python3 aipatch_verifier.py <original_file> <patch_file>')",
+        "        sys.exit(2)",
+        "    orig = Path(sys.argv[1]).read_text(encoding='utf-8')",
+        "    patch = Path(sys.argv[2]).read_text(encoding='utf-8')",
+        "    ok, errs, _ = verify_patch(orig, patch)",
+        "    if ok:",
+        "        print('PASS: 0 errors')",
+        "        sys.exit(0)",
+        "    print(f'FAIL: {len(errs)} error(s)')",
+        "    for e in errs:",
+        "        print(' -', e)",
+        "    sys.exit(1)",
+        ""
+      ].join("\n");
+    }
+
+    downloadVerifierPyBtn.addEventListener("click", () => {
+      triggerDownload(buildVerifierPy(), "aipatch_verifier.py", "text/x-python;charset=utf-8");
+      closeVerifierModal();
     });
 
     // 情報モーダル＆JSダウンロード機能
@@ -2303,7 +2489,6 @@
     const exportChoices = $("exportChoices");
     const downloadSingleInputJsBtn = $("downloadSingleInputJsBtn");
     const downloadDualInputJsBtn = $("downloadDualInputJsBtn");
-    const downloadVerifierPyBtn = $("downloadVerifierPyBtn");
 
     function closeInfoModal() {
       infoModal.classList.add("hidden");
@@ -2448,255 +2633,6 @@
     downloadDualInputJsBtn.addEventListener("click", () => {
       const jsCode = buildStandalonePatcherJs("dual");
       triggerDownload(jsCode, "aipatch_core.js", "application/javascript;charset=utf-8");
-    });
-
-    function buildPythonVerifierCode() {
-      return [
-        "#!/usr/bin/env python3",
-        "# -*- coding: utf-8 -*-",
-        '"""',
-        "AIPATCH v1 Verifier for AI Self-Check (aipatch_verifier.py)",
-        "",
-        "Usage (CLI):",
-        "  python aipatch_verifier.py <original_file> <patch_file>",
-        "",
-        "Usage (Python):",
-        "  from aipatch_verifier import verify_patch",
-        "  res = verify_patch(original_text, patch_text)",
-        "  assert res['ok'], res['errors']",
-        '"""',
-        "",
-        "import re",
-        "import sys",
-        "from pathlib import Path",
-        "",
-        "RE_PATCH_START = re.compile(r'^<#\\s*PATCH\\s*:\\s*(REPLACE|INSERT_AFTER|INSERT_BEFORE|DELETE|RENAME)(?:\\s*:\\s*(\\d+))?\\s*#>\\s*$')",
-        "RE_TARGET = re.compile(r'^<#\\s*TARGET\\s*#>\\s*$')",
-        "RE_CONTENT = re.compile(r'^<#\\s*CONTENT\\s*#>\\s*$')",
-        "RE_END = re.compile(r'^<#\\s*END\\s*#>\\s*$')",
-        "RE_INVALID_FILENAME = re.compile(r'[\\\\/:*?\"<>|]')",
-        "",
-        "",
-        "def parse_patches(raw_text: str):",
-        "    clean = raw_text.lstrip('\\ufeff').replace('\\r\\n', '\\n').replace('\\r', '\\n')",
-        "    lines = clean.split('\\n')",
-        "    patches = []",
-        "    parse_errors = []",
-        "    mode = 'OUTSIDE'",
-        "    current = None",
-        "",
-        "    for idx, line in enumerate(lines):",
-        "        line_no = idx + 1",
-        "        if mode == 'OUTSIDE':",
-        "            m = RE_PATCH_START.match(line)",
-        "            if m:",
-        "                ptype = m.group(1)",
-        "                expected = int(m.group(2)) if m.group(2) else 1",
-        "                if ptype != 'RENAME' and expected < 1:",
-        "                    parse_errors.append(f'Line {line_no}: Invalid match count for patch #{len(patches) + 1}')",
-        "                    continue",
-        "                current = {",
-        "                    'id': len(patches) + 1,",
-        "                    'type': ptype,",
-        "                    'expected_count': expected,",
-        "                    'target_lines': [],",
-        "                    'content_lines': [],",
-        "                    'start_line': line_no,",
-        "                }",
-        "                mode = 'EXPECT_CONTENT' if ptype == 'RENAME' else 'EXPECT_TARGET'",
-        "        elif mode == 'EXPECT_CONTENT':",
-        "            if RE_CONTENT.match(line):",
-        "                mode = 'CONTENT'",
-        "            elif line.strip() == '':",
-        "                continue",
-        "            else:",
-        "                parse_errors.append(f'Line {line_no}: Missing <#CONTENT#> for patch #{current[\"id\"]} (RENAME)')",
-        "                current = None",
-        "                mode = 'OUTSIDE'",
-        "        elif mode == 'EXPECT_TARGET':",
-        "            if RE_TARGET.match(line):",
-        "                mode = 'TARGET'",
-        "            elif line.strip() == '':",
-        "                continue",
-        "            else:",
-        "                parse_errors.append(f'Line {line_no}: Missing <#TARGET#> for patch #{current[\"id\"]}')",
-        "                current = None",
-        "                mode = 'OUTSIDE'",
-        "        elif mode == 'TARGET':",
-        "            if RE_CONTENT.match(line):",
-        "                mode = 'CONTENT'",
-        "            elif RE_END.match(line):",
-        "                if current['type'] == 'DELETE':",
-        "                    patches.append(current)",
-        "                else:",
-        "                    parse_errors.append(f'Line {line_no}: Missing <#CONTENT#> for patch #{current[\"id\"]} ({current[\"type\"]})')",
-        "                current = None",
-        "                mode = 'OUTSIDE'",
-        "            else:",
-        "                current['target_lines'].append(line)",
-        "        elif mode == 'CONTENT':",
-        "            if RE_END.match(line):",
-        "                patches.append(current)",
-        "                current = None",
-        "                mode = 'OUTSIDE'",
-        "            else:",
-        "                current['content_lines'].append(line)",
-        "",
-        "    if mode != 'OUTSIDE' and current is not None:",
-        "        parse_errors.append(f'Patch #{current[\"id\"]} ({current[\"type\"]}) is not closed with <#END#>')",
-        "",
-        "    return patches, parse_errors",
-        "",
-        "",
-        "def find_all_exact(text: str, target: str):",
-        "    indices = []",
-        "    pos = 0",
-        "    while True:",
-        "        idx = text.find(target, pos)",
-        "        if idx == -1:",
-        "            break",
-        "        indices.append(idx)",
-        "        pos = idx + len(target)",
-        "    return indices",
-        "",
-        "",
-        "def find_all_trimmed_lines(src_lines, tgt_lines):",
-        "    matches = []",
-        "    n = len(tgt_lines)",
-        "    if n == 0:",
-        "        return matches",
-        "    trimmed_tgt = [l.strip() for l in tgt_lines]",
-        "    for i in range(len(src_lines) - n + 1):",
-        "        if all(src_lines[i + j].strip() == trimmed_tgt[j] for j in range(n)):",
-        "            matches.append(i)",
-        "    return matches",
-        "",
-        "",
-        "def apply_single_patch(text: str, patch: dict, allow_fuzzy: bool = True):",
-        "    target = '\\n'.join(patch['target_lines'])",
-        "    content = '\\n'.join(patch['content_lines'])",
-        "    expected = patch.get('expected_count', 1)",
-        "    ptype = patch['type']",
-        "",
-        "    if not target:",
-        "        return False, text, 'TARGET is empty'",
-        "",
-        "    exact = find_all_exact(text, target)",
-        "    if len(exact) == expected:",
-        "        next_text = text",
-        "        for idx in reversed(exact):",
-        "            end = idx + len(target)",
-        "            before_b = idx == 0 or next_text[idx - 1] == '\\n'",
-        "            after_b = end == len(next_text) or next_text[end] == '\\n'",
-        "            if ptype == 'REPLACE':",
-        "                next_text = next_text[:idx] + content + next_text[end:]",
-        "            elif ptype == 'INSERT_AFTER':",
-        "                ins = ('\\n' + content) if after_b else content",
-        "                next_text = next_text[:end] + ins + next_text[end:]",
-        "            elif ptype == 'INSERT_BEFORE':",
-        "                ins = (content + '\\n') if before_b else content",
-        "                next_text = next_text[:idx] + ins + next_text[idx:]",
-        "            elif ptype == 'DELETE':",
-        "                if before_b and end < len(next_text) and next_text[end] == '\\n':",
-        "                    next_text = next_text[:idx] + next_text[end + 1:]",
-        "                elif idx > 0 and next_text[idx - 1] == '\\n' and end == len(next_text):",
-        "                    next_text = next_text[:idx - 1]",
-        "                else:",
-        "                    next_text = next_text[:idx] + next_text[end:]",
-        "        return True, next_text, f'exact ({expected})'",
-        "",
-        "    if len(exact) > 0 and len(exact) != expected:",
-        "        return False, text, f'Matched {len(exact)} locations, expected {expected}'",
-        "",
-        "    if allow_fuzzy:",
-        "        src_lines = text.split('\\n')",
-        "        fuzzy = find_all_trimmed_lines(src_lines, patch['target_lines'])",
-        "        if len(fuzzy) == expected:",
-        "            tlen = len(patch['target_lines'])",
-        "            for start in reversed(fuzzy):",
-        "                if ptype == 'REPLACE':",
-        "                    src_lines[start:start + tlen] = patch['content_lines']",
-        "                elif ptype == 'INSERT_AFTER':",
-        "                    src_lines[start + tlen:start + tlen] = patch['content_lines']",
-        "                elif ptype == 'INSERT_BEFORE':",
-        "                    src_lines[start:start] = patch['content_lines']",
-        "                elif ptype == 'DELETE':",
-        "                    del src_lines[start:start + tlen]",
-        "            return True, '\\n'.join(src_lines), f'fuzzy ({expected})'",
-        "        if len(fuzzy) > 0 and len(fuzzy) != expected:",
-        "            return False, text, f'Matched {len(fuzzy)} locations (indent-insensitive), expected {expected}'",
-        "",
-        "    return False, text, 'TARGET not found in the original file'",
-        "",
-        "",
-        "def verify_patch(original_text: str, patch_text: str, allow_fuzzy: bool = True):",
-        "    use_crlf = '\\r\\n' in original_text",
-        "    working = original_text.replace('\\r\\n', '\\n').replace('\\r', '\\n')",
-        "    patches, parse_errors = parse_patches(patch_text)",
-        "    errors = list(parse_errors)",
-        "    ok_count = 0",
-        "    renamed = ''",
-        "",
-        "    if not patches and not parse_errors:",
-        "        errors.append('No valid <#PATCH:...#> blocks found')",
-        "",
-        "    for patch in patches:",
-        "        if patch['type'] == 'RENAME':",
-        "            candidates = [l.strip() for l in patch['content_lines'] if l.strip()]",
-        "            cand = candidates[0] if candidates else ''",
-        "            if not cand or RE_INVALID_FILENAME.search(cand):",
-        "                errors.append(f'Patch #{patch[\"id\"]} (RENAME) failed: Invalid or empty filename')",
-        "            else:",
-        "                renamed = cand",
-        "                ok_count += 1",
-        "            continue",
-        "",
-        "        ok, next_text, msg = apply_single_patch(working, patch, allow_fuzzy=allow_fuzzy)",
-        "        if ok:",
-        "            working = next_text",
-        "            ok_count += 1",
-        "        else:",
-        "            errors.append(f'Patch #{patch[\"id\"]} ({patch[\"type\"]}) failed: {msg}')",
-        "",
-        "    output = working.replace('\\n', '\\r\\n') if use_crlf else working",
-        "    return {",
-        "        'ok': len(errors) == 0,",
-        "        'ok_count': ok_count,",
-        "        'error_count': len(errors),",
-        "        'errors': errors,",
-        "        'renamed_filename': renamed,",
-        "        'output': output,",
-        "    }",
-        "",
-        "",
-        "def main():",
-        "    if len(sys.argv) < 3:",
-        "        print('Usage: python aipatch_verifier.py <original_file> <patch_file>')",
-        "        sys.exit(2)",
-        "    orig = Path(sys.argv[1]).read_text(encoding='utf-8')",
-        "    patch = Path(sys.argv[2]).read_text(encoding='utf-8')",
-        "    res = verify_patch(orig, patch)",
-        "    if res['ok']:",
-        "        print(f'PASS: {res[\"ok_count\"]} patches verified successfully.')",
-        "        if res['renamed_filename']:",
-        "            print(f'RENAME: {res[\"renamed_filename\"]}')",
-        "        sys.exit(0)",
-        "    else:",
-        "        print(f'FAIL: {res[\"ok_count\"]} passed, {res[\"error_count\"]} failed.')",
-        "        for err in res['errors']:",
-        "            print(' -', err)",
-        "        sys.exit(1)",
-        "",
-        "",
-        "if __name__ == '__main__':",
-        "    main()",
-        ""
-      ].join("\n");
-    }
-
-    downloadVerifierPyBtn.addEventListener("click", () => {
-      const pyCode = buildPythonVerifierCode();
-      triggerDownload(pyCode, "aipatch_verifier.py", "text/x-python;charset=utf-8");
     });
 
     // =========================================================
