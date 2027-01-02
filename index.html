@@ -702,6 +702,11 @@
       color: #fbbf24;
     }
 
+    .pill-quark {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1 55%, #a855f7);
+      color: #ffffff;
+    }
+
     /* バージョン画面下部固定バー（横スクロール対応） */
     .ver-bottom-bar {
       display: flex;
@@ -2600,12 +2605,126 @@
       updateApplyButtonState();
     });
 
-    quarkLevelSelect.addEventListener("change", () => {
+    async function reconvertAllProjectsForQuark(targetLevel) {
+      const projects = await dbGetAll("projects");
+      if (!projects || projects.length === 0) return;
+
+      const enc = new TextEncoder();
+      const dec = new TextDecoder();
+      const title =
+        targetLevel > 0
+          ? `QUARK 一括圧縮中… (Lv.${targetLevel})`
+          : "QUARK 一括展開中…";
+
+      try {
+        for (let i = 0; i < projects.length; i++) {
+          const proj = projects[i];
+          const basePct = i / projects.length;
+          const spanPct = 1 / projects.length;
+
+          // すでに目的の状態ならスキップ
+          if (targetLevel === 0 && !proj.quarkArchive && (!proj.quarkLevel || proj.quarkLevel === 0)) {
+            continue;
+          }
+          if (targetLevel > 0 && proj.quarkArchive && proj.quarkLevel === targetLevel) {
+            continue;
+          }
+
+          showQuarkBusy(
+            title,
+            `(${i + 1}/${projects.length}) ${proj.name} を処理中…`,
+            basePct
+          );
+          await new Promise((r) => setTimeout(r, 20));
+
+          // まず既存アーカイブがあれば展開して全バージョン内容を取得
+          let fullVersions = proj.versions || [];
+          if (proj.quarkArchive) {
+            const decRes = LocalQuark.decompressArchive(
+              new Uint8Array(proj.quarkArchive),
+              (p) => {
+                showQuarkBusy(
+                  title,
+                  `(${i + 1}/${projects.length}) ${proj.name} 展開中…`,
+                  basePct + spanPct * (targetLevel > 0 ? (p.progress || 0) * 0.4 : (p.progress || 0))
+                );
+              }
+            );
+            const map = new Map();
+            for (const f of decRes.files) {
+              map.set(f.path, dec.decode(f.data));
+            }
+            fullVersions = fullVersions.map((v) => ({
+              ...v,
+              content: map.has(v.id) ? map.get(v.id) : (v.content || "")
+            }));
+          }
+
+          const versionsMeta = fullVersions.map((v) => ({
+            id: v.id,
+            name: v.name,
+            mime: v.mime || "text/plain;charset=utf-8",
+            archived: !!v.archived,
+            createdAt: v.createdAt || Date.now(),
+            size: v.content !== undefined ? new Blob([v.content]).size : (v.size || 0),
+            lines: v.content !== undefined ? countLines(v.content) : (v.lines || 0)
+          }));
+
+          if (targetLevel > 0) {
+            const files = fullVersions.map((v) => ({
+              path: v.id,
+              data: enc.encode(v.content || ""),
+              mtime: v.createdAt || Date.now()
+            }));
+            const compRes = LocalQuark.compressArchive(
+              files,
+              { level: targetLevel },
+              (p) => {
+                showQuarkBusy(
+                  title,
+                  `(${i + 1}/${projects.length}) ${proj.name} 圧縮中…`,
+                  basePct + spanPct * (0.4 + (p.progress || 0) * 0.6)
+                );
+              }
+            );
+            await dbPut("projects", {
+              ...proj,
+              quarkLevel: targetLevel,
+              quarkArchive: compRes.archive,
+              versions: versionsMeta
+            });
+          } else {
+            await dbPut("projects", {
+              ...proj,
+              quarkLevel: 0,
+              quarkArchive: null,
+              versions: fullVersions.map((v, idx) => ({
+                ...versionsMeta[idx],
+                content: v.content || ""
+              }))
+            });
+          }
+        }
+        showQuarkBusy(title, "完了しました", 1);
+        await new Promise((r) => setTimeout(r, 150));
+      } finally {
+        hideQuarkBusy();
+      }
+
+      if (!explorerOverlay.classList.contains("hidden")) {
+        await renderExplorer();
+      }
+    }
+
+    quarkLevelSelect.addEventListener("change", async () => {
       const lv = parseInt(quarkLevelSelect.value, 10);
       state.quarkLevel = Number.isFinite(lv) && lv >= 0 && lv <= 5 ? lv : 0;
       try {
         localStorage.setItem(QUARK_STORAGE_KEY, String(state.quarkLevel));
       } catch (e) {}
+      if (state.explorerMode) {
+        await reconvertAllProjectsForQuark(state.quarkLevel);
+      }
     });
 
     // =========================================================
@@ -3267,11 +3386,12 @@
         const activeVer = p.versions.find((v) => v.id === p.activeVersionId) || p.versions[p.versions.length - 1];
         const verCount = p.versions.length;
         const storageText = formatProjectStorage(p);
+        const isQuark = p.quarkLevel > 0 && !!(p.quarkArchive && (p.quarkArchive.byteLength || p.quarkArchive.length));
         const div = document.createElement("div");
         div.className = "exp-item";
         div.innerHTML = `
           <div class="exp-item-main">
-            <div class="exp-item-title">📄 ${escapeHtml(p.name)} <span class="pill">${verCount}件</span> <span class="pill">${escapeHtml(storageText)}</span></div>
+            <div class="exp-item-title">📄 ${escapeHtml(p.name)} <span class="pill">${verCount}件</span> <span class="pill${isQuark ? " pill-quark" : ""}">${escapeHtml(storageText)}</span></div>
             <div class="exp-item-meta">現在: ${escapeHtml(activeVer ? activeVer.name : "-")}（長押しでバージョン履歴）</div>
           </div>
         `;
