@@ -1,1 +1,4047 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIPATCH 差分適用ツール</title>
+  <style>
+    /* ダークスレート配色トークン */
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --copied: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
 
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+
+    /* ヘッダー領域 */
+    header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .header-subrow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* 2カラム入力グリッド */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #0284c7;
+      color: #ffffff;
+    }
+
+    /* ドラッグ＆ドロップ領域 */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 20px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: rgba(15, 23, 42, 0.45);
+      user-select: none;
+      font-size: 0.92rem;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .dropzone input[type="file"] {
+      display: none;
+    }
+
+    /* ドロップゾーン強調テキスト色 */
+    .hl-orange {
+      color: #fb923c;
+      font-weight: 700;
+    }
+
+    .hl-purple {
+      color: #c084fc;
+      font-weight: 700;
+    }
+
+    .hl-blue {
+      color: #38bdf8;
+      font-weight: 700;
+    }
+
+    .file-info {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--ok);
+      word-break: break-all;
+      min-height: 1.3em;
+    }
+
+    .file-info.empty {
+      color: var(--muted);
+    }
+
+    textarea {
+      width: 100%;
+      margin-top: 10px;
+      min-height: 180px;
+      background: #0b1120;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      resize: vertical;
+    }
+
+    textarea:focus {
+      outline: 2px solid rgba(56, 189, 248, 0.45);
+      outline-offset: 1px;
+    }
+
+    /* 操作エリア */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .checkbox-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 40px;
+      transition: opacity 0.15s, background 0.15s, color 0.15s;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #475569;
+    }
+
+    .btn-warn {
+      background: var(--warn);
+      color: #1c1917;
+    }
+
+    .btn-warn:hover:not(:disabled) {
+      background: #d97706;
+    }
+
+    /* 各エラー枠内のコンパクトなコピーボタン */
+    .btn-mini {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      min-height: 28px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    /* コピー完了時（500ms）の青色フラッシュ状態 */
+    .btn-copied,
+    .btn-copied:hover:not(:disabled) {
+      background: var(--copied);
+      color: #ffffff;
+    }
+
+    /* 実行結果・ログ領域 */
+    .result-area {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .summary {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .summary.ok {
+      color: var(--ok);
+    }
+
+    .summary.err {
+      color: var(--err);
+    }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0b1120;
+      border-left: 4px solid var(--border);
+      font-size: 0.85rem;
+    }
+
+    .log-item.ok {
+      border-left-color: var(--ok);
+    }
+
+    .log-item.warn {
+      border-left-color: var(--warn);
+    }
+
+    .log-item.err {
+      border-left-color: var(--err);
+    }
+
+    .log-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .log-head-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .log-snippet {
+      margin-top: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    details {
+      margin-top: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 0.88rem;
+      font-weight: 600;
+      user-select: none;
+    }
+
+    /* ヘッダー右側ボタングループ・情報ボタン */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-icon {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* 情報モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.12rem;
+    }
+
+    .modal-section {
+      margin-bottom: 16px;
+    }
+
+    .modal-section h3 {
+      margin: 0 0 8px;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+
+    .modal-section p {
+      margin: 0 0 8px;
+      font-size: 0.87rem;
+      color: #cbd5e1;
+    }
+
+    .feature-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+    }
+
+    .feature-list strong {
+      color: var(--text);
+    }
+
+    .export-box {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+
+    .export-choices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .export-choice-btn {
+      text-align: left;
+      padding: 12px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: auto;
+    }
+
+    .export-choice-btn:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .export-choice-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .export-choice-desc {
+      font-size: 0.78rem;
+      font-weight: 400;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    /* トグルスイッチ */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: background 0.2s;
+    }
+
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background: var(--accent);
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(22px);
+    }
+
+    /* 全画面サイト内エクスプローラー */
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 1100;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .fullscreen-overlay.hidden {
+      display: none;
+    }
+
+    .exp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .exp-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .exp-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.84rem;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .exp-crumb-btn {
+      background: transparent;
+      color: var(--accent);
+      padding: 4px 8px;
+      min-height: auto;
+      font-size: 0.84rem;
+    }
+
+    .exp-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .exp-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .exp-item:hover {
+      border-color: var(--accent);
+    }
+
+    .exp-item.active-ver {
+      border-color: var(--ok);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .exp-item.selected-bulk {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .exp-item-new {
+      border: 2px dashed var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      color: var(--accent);
+      font-weight: 700;
+      justify-content: center;
+    }
+
+    .exp-item-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .exp-item-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+      word-break: break-all;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .exp-item-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    .pill-ok {
+      background: rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+    }
+
+    .pill-lock {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+    }
+
+    .pill-quark {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1 55%, #a855f7);
+      color: #ffffff;
+    }
+
+    /* バージョン画面下部固定バー（横スクロール対応） */
+    .ver-bottom-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .ver-bottom-bar button {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      min-height: 36px;
+    }
+
+    .btn-danger {
+      background: var(--err);
+      color: #ffffff;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #dc2626;
+    }
+
+    .bulk-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 16px;
+      background: rgba(56, 189, 248, 0.14);
+      border-bottom: 1px solid var(--accent);
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .bulk-banner.hidden {
+      display: none;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .action-sheet-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    /* QUARK設定セレクト・処理中オーバーレイ */
+    .quark-setting-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .quark-setting-row.disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .quark-select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+      min-width: 190px;
+    }
+
+    .quark-busy-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .quark-busy-overlay.hidden {
+      display: none;
+    }
+
+    .quark-busy-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    .quark-busy-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--accent);
+    }
+
+    .quark-busy-phase {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+
+    .quark-bar-bg {
+      height: 8px;
+      background: #0b1120;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .quark-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc);
+      transition: width 0.12s linear;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ヘッダー：ツールタイトルおよびAI指示用英語プロンプトのコピーボタン -->
+    <header>
+      <div class="header-top">
+        <div>
+          <h1>AIPATCH 差分適用ツール</h1>
+          <p class="subtitle">元ファイル + 差分ファイル（置換 / 追加 / 削除）を合成し、元のファイル名のまま出力します</p>
+        </div>
+        <button id="infoBtn" class="btn-secondary btn-icon" type="button" title="このツールについて・設定・JSダウンロード" aria-label="このツールについて">ⓘ</button>
+      </div>
+      <div class="header-subrow">
+        <button id="copySpecBtn" class="btn-secondary" type="button">AI指示用プロンプトをコピー</button>
+      </div>
+    </header>
+
+    <!-- 2カラム入力エリア -->
+    <div class="grid">
+      <!-- カード1：元ファイル -->
+      <section class="card">
+        <h2><span class="badge">1</span> 元ファイル</h2>
+        <div id="origDrop" class="dropzone">
+          <div id="origDropLabel">ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-purple">選択</span></div>
+          <input id="origInput" type="file" />
+        </div>
+        <div id="origInfo" class="file-info empty">未選択</div>
+        <textarea id="origText" placeholder="元ファイルを読み込むとここに表示されます。コードを直接ペースト・編集・コピーすることもできます。"></textarea>
+      </section>
+
+      <!-- カード2：差分ファイル（AIPATCH） -->
+      <section class="card">
+        <h2><span class="badge">2</span> 差分ファイル（AIPATCH）</h2>
+        <div id="patchDrop" class="dropzone">
+          <div id="patchDropLabel">ここに差分ファイル（.txt / .patch 等）を<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-purple">選択</span></div>
+          <input id="patchInput" type="file" accept=".txt,.patch,.diff,.md,text/plain,*/*" />
+        </div>
+        <div id="patchInfo" class="file-info empty">未選択</div>
+        <textarea id="patchText" placeholder="差分ファイルを読み込むとここに表示されます。AIの出力を直接ペーストしても実行できます。"></textarea>
+      </section>
+    </div>
+
+    <!-- 実行コントロール・結果表示エリア -->
+    <div class="card">
+      <div class="controls">
+        <div class="checkbox-stack">
+          <label class="checkbox-label">
+            <input id="fuzzyIndent" type="checkbox" checked />
+            インデント（行頭空白）のズレを自動補正して一致させる
+          </label>
+          <label class="checkbox-label">
+            <input id="copyOnDownload" type="checkbox" />
+            ファイルダウンロード時にクリップボードにコピー
+          </label>
+          <label class="checkbox-label">
+            <input id="stopOnSyntaxError" type="checkbox" />
+            コードに構文エラーがあれば停止
+          </label>
+        </div>
+        <div class="btn-group">
+          <button id="applyBtn" class="btn-primary" type="button" disabled>差分を適用してダウンロード</button>
+          <button id="useResultAsOrigBtn" class="btn-secondary hidden" type="button">生成結果を元ファイルに入れる</button>
+          <button id="forceDownloadBtn" class="btn-warn hidden" type="button">成功分のみダウンロード</button>
+          <button id="copyErrorBtn" class="btn-secondary hidden" type="button">失敗内容をAI報告用にコピー</button>
+        </div>
+      </div>
+
+      <div id="resultArea" class="result-area hidden">
+        <div id="summary" class="summary"></div>
+        <div id="logList" class="log-list"></div>
+        <details>
+          <summary>適用後のコードを確認する</summary>
+          <textarea id="previewOutput" readonly style="min-height: 220px;"></textarea>
+        </details>
+      </div>
+    </div>
+  <!-- 情報・JSダウンロードモーダル -->
+  <div id="infoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="infoModalTitle">AIPATCH 差分適用ツールについて</h2>
+        <button id="closeInfoModalBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+
+      <div class="modal-section">
+        <h3>なぜ「差分適用」を使うのか？（最大のメリット）</h3>
+        <ul class="feature-list">
+          <li><strong>AIの出力上限を突破：</strong>ファイル全体を毎回書き直させないため、数千行の大きなコードでも途中で途切れずに編集できます。</li>
+          <li><strong>生成速度とコストの大幅改善：</strong>変更箇所だけを出力させるため、待ち時間が劇的に短くなり、トークン消費も最小限に抑えられます。</li>
+          <li><strong>関係ない箇所の破壊を防止：</strong>指定した場所以外には一切触れないため、AIが勝手に既存機能を消してしまう事故を防ぎます。</li>
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3>AIの「クセ」を潰し切ったこだわり設計</h3>
+        <ul class="feature-list">
+          <li><strong>誤記に強い独自タグ（&lt;#...#&gt;）：</strong>行番号ズレやJSONのエスケープ地獄を避けるブロック方式を採用。タグ内に余計なスペースが入っても壊れない寛容なパーサーを搭載しています。</li>
+          <li><strong>安全装置付きの複数一括置換（:N）：</strong>同じ箇所をまとめて変える際は一致数を宣言させ、実際の一致数と照合してから適用するため、意図しない巻き込み編集が起きません。</li>
+          <li><strong>破損防止＆ピンポイント差し戻し：</strong>1件でも未一致があれば自動ダウンロードを停止。エラー枠ごとの「このエラーをコピー」で、該当箇所だけを最短でAIに直させられます。</li>
+          <li><strong>1画面で完結する快適UX：</strong>インデントの微妙なズレ自動補正、元ファイルの改行コード（CRLF/LF）維持、連続パッチ適用、外部ライブラリゼロの単一HTMLで動作します。</li>
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3>サイト内エクスプローラー（プロジェクト＆バージョン管理）</h3>
+        <div class="toggle-row">
+          <div>
+            <div style="font-size:0.9rem;font-weight:700;">サイト内エクスプローラーを有効にする</div>
+            <div style="font-size:0.78rem;color:var(--muted);">オンにすると元ファイル欄からプロジェクト管理・バージョン履歴が利用できます</div>
+          </div>
+          <label class="toggle-switch">
+            <input id="explorerModeToggle" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div id="quarkSettingRow" class="quark-setting-row disabled">
+          <div>
+            <div style="font-size:0.9rem;font-weight:700;">QUARK 圧縮保存</div>
+            <div style="font-size:0.78rem;color:var(--muted);">1プロジェクト内の全バージョンを透過的にQUARK圧縮して保存します</div>
+          </div>
+          <select id="quarkLevelSelect" class="quark-select">
+            <option value="0">使用しない</option>
+            <option value="1">Low / 低 (非推奨)</option>
+            <option value="2">Medium / 中 (推奨)</option>
+            <option value="3">High / 高</option>
+            <option value="4">Xhigh / 超高</option>
+            <option value="5">MAX / 最高</option>
+          </select>
+        </div>
+        <button id="openExplorerFromInfoBtn" class="btn-secondary" type="button">サイト内エクスプローラーを開く</button>
+      </div>
+
+      <div class="modal-section">
+        <h3>適用エンジン（JavaScript）の自由な利用・ダウンロード</h3>
+        <p>このサイトのパッチ解析・適用エンジンは外部ライブラリ不使用の純粋なJavaScriptで書かれています。誰でもダウンロードして、iOSショートカット（Actions等）やNode.js、自作ツールなど好きな環境で自由に組み込んで動かせます。</p>
+        <div class="export-box">
+          <button id="toggleExportChoicesBtn" class="btn-primary" type="button">適用用JSプログラムをダウンロード</button>
+          <div id="exportChoices" class="export-choices hidden">
+            <button id="downloadSingleInputJsBtn" class="export-choice-btn" type="button">
+              <span class="export-choice-title">1ファイル詰め込み方式（.js）</span>
+              <span class="export-choice-desc">iOSショートカット（ActionsのTransform Text with JavaScript等）向け。区切り文字で結合した1テキストから適用結果を返します。</span>
+            </button>
+            <button id="downloadDualInputJsBtn" class="export-choice-btn" type="button">
+              <span class="export-choice-title">通常2ファイル形式（.js）</span>
+              <span class="export-choice-desc">Node.js・Webアプリ・GAS向け。applyAIPatch(元テキスト, 差分テキスト) 関数としてそのまま呼び出せます。</span>
+            </button>
+            <button id="downloadVerifierPyBtn" class="export-choice-btn" type="button">
+              <span class="export-choice-title">AI自己検証用スクリプト（.py）</span>
+              <span class="export-choice-desc">Gemini等のAIへ元ファイルと一緒に添付する用。AIがパッチ出力前にPythonで適用テスト・自己修正できるようになります。</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- 全画面サイト内エクスプローラー -->
+  <div id="explorerOverlay" class="fullscreen-overlay hidden">
+    <div class="exp-header">
+      <h2>サイト内エクスプローラー</h2>
+      <div style="display:flex;gap:8px;">
+        <button id="expNewFolderBtn" class="btn-secondary btn-mini" type="button">＋ フォルダ</button>
+        <button id="expCloseBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+    </div>
+    <div id="expBreadcrumb" class="exp-breadcrumb"></div>
+    <div id="expList" class="exp-body"></div>
+  </div>
+
+  <!-- 新しいプロジェクト作成モーダル -->
+  <div id="createProjectModal" class="modal-backdrop hidden" style="z-index:1200;">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="modal-header">
+        <h2>新しいプロジェクトを作成</h2>
+        <button id="closeCreateProjectBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+      <label class="field-label" for="newProjFileInput">元ファイルを選択</label>
+      <input id="newProjFileInput" type="file" style="width:100%;color:var(--text);" />
+      <div id="newProjFileStatus" class="file-info empty" style="margin-top:6px;">未選択</div>
+      <label class="field-label" for="newProjNameInput">プロジェクト名</label>
+      <input id="newProjNameInput" class="text-input" type="text" placeholder="例：差分適用ツール" />
+      <label class="field-label" for="newProjVerNameInput">初期バージョン名（ファイル名）</label>
+      <input id="newProjVerNameInput" class="text-input" type="text" placeholder="例：index.html" />
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button id="cancelCreateProjectBtn" class="btn-secondary" type="button">キャンセル</button>
+        <button id="continueWithoutCreateBtn" class="btn-secondary" type="button" disabled>作成せずに続行…</button>
+        <button id="confirmCreateProjectBtn" class="btn-primary" type="button" disabled>作成して編集</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- プロジェクトバージョン履歴画面（全画面） -->
+  <div id="versionOverlay" class="fullscreen-overlay hidden" style="z-index:1150;">
+    <div class="exp-header">
+      <h2 id="verOverlayTitle">バージョン履歴</h2>
+      <button id="verCloseBtn" class="btn-secondary btn-mini" type="button">戻る</button>
+    </div>
+    <div id="verBulkBanner" class="bulk-banner hidden">
+      <span id="verBulkText">対象を選択してください</span>
+      <div style="display:flex;gap:6px;">
+        <button id="verBulkExecBtn" class="btn-primary btn-mini" type="button">実行</button>
+        <button id="verBulkCancelBtn" class="btn-secondary btn-mini" type="button">キャンセル</button>
+      </div>
+    </div>
+    <div id="verList" class="exp-body"></div>
+    <div class="ver-bottom-bar">
+      <button id="verDeleteProjectBtn" class="btn-danger" type="button">プロジェクトを削除</button>
+      <button id="verRenameProjectBtn" class="btn-secondary" type="button">プロジェクトの名前を変更</button>
+      <button id="verBulkDeleteBtn" class="btn-secondary" type="button">バージョンをまとめて削除</button>
+      <button id="verBulkArchiveBtn" class="btn-secondary" type="button">バージョンをまとめて保管</button>
+      <button id="verBulkDownloadBtn" class="btn-secondary" type="button">バージョンをまとめてファイルでダウンロード</button>
+      <button id="verAddFileBtn" class="btn-secondary" type="button">バージョンをファイルから追加</button>
+      <input id="verAddFileInput" type="file" style="display:none;" />
+    </div>
+  </div>
+
+  <!-- バージョン長押しメニューモーダル -->
+  <div id="verActionModal" class="modal-backdrop hidden" style="z-index:1250;">
+    <div class="modal-panel" style="max-width:360px;">
+      <div class="modal-header">
+        <h2 id="verActionTitle" style="font-size:0.98rem;">バージョン操作</h2>
+        <button id="closeVerActionBtn" class="btn-secondary btn-mini" type="button">閉じる</button>
+      </div>
+      <div class="action-sheet-list">
+        <button id="verActDownloadBtn" class="btn-primary" type="button">バージョンをファイルでダウンロード</button>
+        <button id="verActArchiveBtn" class="btn-secondary" type="button">バージョンを保管</button>
+        <button id="verActRenameBtn" class="btn-secondary" type="button">バージョンの名前を変更</button>
+        <button id="verActDeleteBtn" class="btn-danger" type="button">バージョンを削除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUARK 圧縮・展開中オーバーレイ -->
+  <div id="quarkBusyOverlay" class="quark-busy-overlay hidden">
+    <div class="quark-busy-card">
+      <div id="quarkBusyTitle" class="quark-busy-title">QUARK 処理中…</div>
+      <div id="quarkBusyPhase" class="quark-busy-phase">準備中…</div>
+      <div class="quark-bar-bg"><div id="quarkBusyBar" class="quark-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <script>
+    // アプリケーション状態管理
+    const state = {
+      originalName: "",
+      originalMime: "text/plain;charset=utf-8",
+      patchName: "",
+      lastResultText: "",
+      lastErrorReport: "",
+      explorerMode: false,
+      quarkLevel: 0,
+      activeProjectId: null,
+      activeProjectName: ""
+    };
+
+    // DOM要素参照
+    const $ = (id) => document.getElementById(id);
+    const origDrop = $("origDrop");
+    const origDropLabel = $("origDropLabel");
+    const origInput = $("origInput");
+    const origInfo = $("origInfo");
+    const origText = $("origText");
+    const patchDrop = $("patchDrop");
+    const patchDropLabel = $("patchDropLabel");
+    const patchInput = $("patchInput");
+    const patchInfo = $("patchInfo");
+    const patchText = $("patchText");
+    const fuzzyIndent = $("fuzzyIndent");
+    const copyOnDownload = $("copyOnDownload");
+    const stopOnSyntaxError = $("stopOnSyntaxError");
+    const applyBtn = $("applyBtn");
+    const useResultAsOrigBtn = $("useResultAsOrigBtn");
+    const forceDownloadBtn = $("forceDownloadBtn");
+    const copyErrorBtn = $("copyErrorBtn");
+    const copySpecBtn = $("copySpecBtn");
+    const resultArea = $("resultArea");
+    const summaryEl = $("summary");
+    const logList = $("logList");
+    const previewOutput = $("previewOutput");
+
+    // チェックボックス設定のローカルストレージ保存・復元
+    const STORAGE_KEYS = {
+      fuzzyIndent: "aipatch_fuzzyIndent",
+      copyOnDownload: "aipatch_copyOnDownload",
+      stopOnSyntaxError: "aipatch_stopOnSyntaxError"
+    };
+
+    function loadCheckboxSettings() {
+      try {
+        const savedFuzzy = localStorage.getItem(STORAGE_KEYS.fuzzyIndent);
+        if (savedFuzzy !== null) {
+          fuzzyIndent.checked = savedFuzzy === "true";
+        }
+        const savedCopy = localStorage.getItem(STORAGE_KEYS.copyOnDownload);
+        if (savedCopy !== null) {
+          copyOnDownload.checked = savedCopy === "true";
+        }
+        const savedSyntax = localStorage.getItem(STORAGE_KEYS.stopOnSyntaxError);
+        if (savedSyntax !== null) {
+          stopOnSyntaxError.checked = savedSyntax === "true";
+        }
+      } catch (err) {
+        // localStorageが利用できない環境ではデフォルト値を使用
+      }
+    }
+
+    fuzzyIndent.addEventListener("change", () => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.fuzzyIndent, String(fuzzyIndent.checked));
+      } catch (err) {
+        // 保存失敗時は無視
+      }
+    });
+
+    copyOnDownload.addEventListener("change", () => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.copyOnDownload, String(copyOnDownload.checked));
+      } catch (err) {
+        // 保存失敗時は無視
+      }
+    });
+
+    stopOnSyntaxError.addEventListener("change", () => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.stopOnSyntaxError, String(stopOnSyntaxError.checked));
+      } catch (err) {
+        // 保存失敗時は無視
+      }
+    });
+
+    loadCheckboxSettings();
+
+    /**
+     * テキストのUTF-8バイト数からKB表記（小数第1位）を返す
+     * @param {string} text 対象テキスト
+     * @returns {string}
+     */
+    function calcKb(text) {
+      return (new Blob([text]).size / 1024).toFixed(1);
+    }
+
+    /**
+     * テキストの行数を数える
+     * @param {string} text 対象テキスト
+     * @returns {number}
+     */
+    function countLines(text) {
+      if (!text) return 0;
+      return text.split(/\r\n|\r|\n/).length;
+    }
+
+    /**
+     * テキストをクリップボードへコピーする（Clipboard API優先、制限環境ではexecCommandにフォールバック）
+     * @param {string} text コピーする文字列
+     * @returns {Promise<boolean>}
+     */
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (err) {
+        // iFrame等でClipboard APIが制限されている場合はフォールバックへ進む
+      }
+
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    /**
+     * クリックされたコピーボタンを正確に500ms間だけ青色＆「コピーしました！」表示へ切り替える
+     * @param {HTMLButtonElement} btn 対象ボタン
+     */
+    function flashCopiedButton(btn) {
+      if (!btn.dataset.originalText) {
+        btn.dataset.originalText = btn.textContent;
+      }
+      if (btn._copyTimer) {
+        clearTimeout(btn._copyTimer);
+      }
+      btn.textContent = "コピーしました！";
+      btn.classList.add("btn-copied");
+      btn._copyTimer = setTimeout(() => {
+        btn.textContent = btn.dataset.originalText;
+        btn.classList.remove("btn-copied");
+        btn._copyTimer = null;
+      }, 500);
+    }
+
+    /**
+     * ドロップゾーンのラベルを500ms間だけアクション通知表示へ切り替える
+     * @param {HTMLElement} labelEl ラベル要素
+     * @param {string} htmlText 表示するHTML
+     * @param {() => void} restoreFn 復帰時に呼ぶラベル更新関数
+     */
+    function flashDropLabel(labelEl, htmlText, restoreFn) {
+      if (labelEl._flashTimer) {
+        clearTimeout(labelEl._flashTimer);
+      }
+      labelEl.innerHTML = htmlText;
+      labelEl._flashTimer = setTimeout(() => {
+        labelEl._flashTimer = null;
+        restoreFn();
+      }, 500);
+    }
+
+    /**
+     * HTML特殊文字をエスケープする
+     * @param {string} str 入力文字列
+     * @returns {string}
+     */
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /**
+     * 適用ボタンの有効／無効状態を更新する
+     */
+    function updateApplyButtonState() {
+      const hasOrig = origText.value.length > 0;
+      const hasPatch = patchText.value.trim().length > 0;
+      if (hasOrig && !hasPatch) {
+        applyBtn.disabled = false;
+        const label = "元ファイルのコードをコピー";
+        applyBtn.dataset.originalText = label;
+        if (!applyBtn._copyTimer) {
+          applyBtn.textContent = label;
+        }
+      } else {
+        applyBtn.disabled = !(hasOrig && hasPatch);
+        const label =
+          state.explorerMode && state.activeProjectId
+            ? "差分を適用してアップデート"
+            : "差分を適用してダウンロード";
+        applyBtn.dataset.originalText = label;
+        if (!applyBtn._copyTimer) {
+          applyBtn.textContent = label;
+        }
+      }
+    }
+
+    /**
+     * カード1（元ファイル）のドロップゾーン文言を入力有無に応じて切り替える
+     */
+    function updateOrigDropLabel() {
+      if (origText.value.length > 0) {
+        if (state.explorerMode) {
+          origDropLabel.innerHTML =
+            'ここに元ファイルを<span class="hl-orange">ドロップ</span>して新しいプロジェクトを作成<br>またはクリックして<span class="hl-blue">クリア</span>';
+        } else {
+          origDropLabel.innerHTML =
+            'ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-blue">クリア</span>';
+        }
+      } else if (state.explorerMode) {
+        origDropLabel.innerHTML =
+          'ここに元ファイルを<span class="hl-orange">ドロップ</span>して新しいプロジェクトを作成<br>または<span class="hl-purple">クリック</span>して既存プロジェクトを編集';
+      } else {
+        origDropLabel.innerHTML =
+          'ここに元ファイルを<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-purple">選択</span>';
+      }
+    }
+
+    /**
+     * カード2（差分ファイル）のドロップゾーン文言を入力有無に応じて切り替える
+     */
+    function updatePatchDropLabel() {
+      if (patchText.value.length > 0) {
+        patchDropLabel.innerHTML =
+          'ここに差分ファイル（.txt / .patch 等）を<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-blue">クリア</span>';
+      } else {
+        patchDropLabel.innerHTML =
+          'ここに差分ファイル（.txt / .patch 等）を<span class="hl-orange">ドロップ</span><br>またはクリックして<span class="hl-purple">選択</span>';
+      }
+    }
+
+    /**
+     * カード1（元ファイル）を完全リセットする
+     */
+    function clearOrig() {
+      origText.value = "";
+      origInput.value = "";
+      state.originalName = "";
+      state.originalMime = "text/plain;charset=utf-8";
+      state.activeProjectId = null;
+      state.activeProjectName = "";
+      origInfo.textContent = "未選択";
+      origInfo.classList.add("empty");
+      updateOrigDropLabel();
+      updateApplyButtonState();
+    }
+
+    /**
+     * カード2（差分ファイル）を完全リセットする
+     */
+    function clearPatch() {
+      patchText.value = "";
+      patchInput.value = "";
+      state.patchName = "";
+      patchInfo.textContent = "未選択";
+      patchInfo.classList.add("empty");
+      updatePatchDropLabel();
+      updateApplyButtonState();
+    }
+
+    /**
+     * ドロップゾーンにクリック（空なら選択／入力済みならクリア）とドロップ（常に上書き読込）を紐づける
+     * @param {HTMLElement} zone ドロップゾーン要素
+     * @param {HTMLInputElement} input 非表示ファイル入力要素
+     * @param {() => boolean} hasContent 入力済み判定
+     * @param {() => void} onClear クリア処理
+     * @param {(file: File) => void} onFile ファイル読み込み処理
+     */
+    function bindDropzone(zone, input, hasContent, onClear, onFile) {
+      input.addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+
+      zone.addEventListener("click", () => {
+        if (hasContent()) {
+          onClear();
+        } else if (zone === origDrop && state.explorerMode) {
+          openExplorerOverlay();
+        } else {
+          input.click();
+        }
+      });
+
+      input.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) {
+          onFile(e.target.files[0], "select");
+          input.value = "";
+        }
+      });
+
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        zone.classList.add("dragover");
+      });
+
+      zone.addEventListener("dragleave", () => {
+        zone.classList.remove("dragover");
+      });
+
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          onFile(e.dataTransfer.files[0], "drop");
+        }
+      });
+    }
+
+    // カード1（元ファイル）ドロップ＆選択処理
+    bindDropzone(
+      origDrop,
+      origInput,
+      () => origText.value.length > 0,
+      () => {
+        clearOrig();
+        flashDropLabel(origDropLabel, '<span class="hl-blue">クリア</span>しました', updateOrigDropLabel);
+      },
+      (file, source) => {
+        if (state.explorerMode && source === "drop") {
+          openCreateProjectModalWithFile(file);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result);
+          state.originalName = file.name;
+          state.originalMime = file.type || "text/plain;charset=utf-8";
+          state.activeProjectId = null;
+          state.activeProjectName = "";
+          origText.value = text;
+          const kb = (file.size / 1024).toFixed(1);
+          const lines = countLines(text);
+          origInfo.textContent = `${file.name} (${kb} KB / ${lines} 行)`;
+          origInfo.classList.remove("empty");
+          updateOrigDropLabel();
+          updateApplyButtonState();
+          const msg =
+            source === "drop"
+              ? '<span class="hl-orange">ドロップ</span>されました'
+              : '<span class="hl-purple">選択</span>されました';
+          flashDropLabel(origDropLabel, msg, updateOrigDropLabel);
+        };
+        reader.readAsText(file, "UTF-8");
+      }
+    );
+
+    // カード2（差分ファイル）ドロップ＆選択処理
+    bindDropzone(
+      patchDrop,
+      patchInput,
+      () => patchText.value.length > 0,
+      () => {
+        clearPatch();
+        flashDropLabel(patchDropLabel, '<span class="hl-blue">クリア</span>しました', updatePatchDropLabel);
+      },
+      (file, source) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result);
+          state.patchName = file.name;
+          patchText.value = text;
+          const kb = (file.size / 1024).toFixed(1);
+          const lines = countLines(text);
+          patchInfo.textContent = `${file.name} (${kb} KB / ${lines} 行)`;
+          patchInfo.classList.remove("empty");
+          updatePatchDropLabel();
+          updateApplyButtonState();
+          const msg =
+            source === "drop"
+              ? '<span class="hl-orange">ドロップ</span>されました'
+              : '<span class="hl-purple">選択</span>されました';
+          flashDropLabel(patchDropLabel, msg, updatePatchDropLabel);
+        };
+        reader.readAsText(file, "UTF-8");
+      }
+    );
+
+    // 元ファイルテキストエリアの直接入力・貼り付け・手動編集
+    origText.addEventListener("input", () => {
+      if (origText.value.length === 0) {
+        clearOrig();
+        return;
+      }
+      const kb = calcKb(origText.value);
+      const lines = countLines(origText.value);
+      if (state.originalName) {
+        origInfo.textContent = `${state.originalName} (${kb} KB / ${lines} 行)`;
+      } else {
+        origInfo.textContent = `直接入力 (${kb} KB / ${lines} 行)`;
+      }
+      origInfo.classList.remove("empty");
+      updateOrigDropLabel();
+      updateApplyButtonState();
+    });
+
+    // 差分テキストエリアの直接入力・貼り付け・手動編集
+    patchText.addEventListener("input", () => {
+      if (patchText.value.length === 0) {
+        clearPatch();
+        return;
+      }
+      const kb = calcKb(patchText.value);
+      const lines = countLines(patchText.value);
+      if (state.patchName) {
+        patchInfo.textContent = `${state.patchName} (${kb} KB / ${lines} 行)`;
+      } else {
+        patchInfo.textContent = `直接入力 (${kb} KB / ${lines} 行)`;
+      }
+      patchInfo.classList.remove("empty");
+      updatePatchDropLabel();
+      updateApplyButtonState();
+    });
+
+    /**
+     * ダウンロード時のファイル名とMIMEタイプを決定する
+     * 直接入力時は先頭がHTMLらしければ patched.html、それ以外は patched.txt とする
+     * @param {string} content 出力テキスト
+     * @returns {{ filename: string, mime: string }}
+     */
+    function resolveDownloadMeta(content, overrideName) {
+      if (overrideName) {
+        const isHtml = /\.html?$/i.test(overrideName);
+        return {
+          filename: overrideName,
+          mime: isHtml ? "text/html;charset=utf-8" : (state.originalMime || "text/plain;charset=utf-8")
+        };
+      }
+      if (state.originalName) {
+        return {
+          filename: state.originalName,
+          mime: state.originalMime || "text/plain;charset=utf-8"
+        };
+      }
+      const head = content.trimStart();
+      if (/^(<!doctype\s+html\b|<html\b)/i.test(head)) {
+        return {
+          filename: "patched.html",
+          mime: "text/html;charset=utf-8"
+        };
+      }
+      return {
+        filename: "patched.txt",
+        mime: "text/plain;charset=utf-8"
+      };
+    }
+
+    /**
+     * AIPATCH v1 (<#...#>) テキストを解析し、パッチ配列と構文エラー配列を返す
+     * タグ内部の誤挿入スペース（例: <# PATCH : REPLACE #>, <# TARGET #>）も許容する
+     * @param {string} rawText パッチ文字列
+     * @returns {{ patches: Array, parseErrors: Array }}
+     */
+    function parsePatches(rawText) {
+      const clean = rawText.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      const lines = clean.split("\n");
+      const patches = [];
+      const parseErrors = [];
+
+      const rePatchStart = /^<#\s*PATCH\s*:\s*(REPLACE|INSERT_AFTER|INSERT_BEFORE|DELETE|RENAME)(?:\s*:\s*(\d+))?\s*#>\s*$/;
+      const reTarget = /^<#\s*TARGET\s*#>\s*$/;
+      const reContent = /^<#\s*CONTENT\s*#>\s*$/;
+      const reEnd = /^<#\s*END\s*#>\s*$/;
+
+      let mode = "OUTSIDE";
+      let current = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const lineNo = i + 1;
+
+        if (mode === "OUTSIDE") {
+          const m = line.match(rePatchStart);
+          if (m) {
+            const expectedCount = m[2] ? parseInt(m[2], 10) : 1;
+            if (m[1] !== "RENAME" && (!Number.isFinite(expectedCount) || expectedCount < 1)) {
+              parseErrors.push({
+                ja: `行 ${lineNo}: パッチ #${patches.length + 1} の一致数指定が不正です（1以上の整数を指定してください）`,
+                en: `Line ${lineNo}: Invalid match count for patch #${patches.length + 1} (must be an integer >= 1)`
+              });
+              continue;
+            }
+            current = {
+              id: patches.length + 1,
+              type: m[1],
+              expectedCount,
+              targetLines: [],
+              contentLines: [],
+              startLine: lineNo
+            };
+            mode = m[1] === "RENAME" ? "EXPECT_CONTENT" : "EXPECT_TARGET";
+          }
+        } else if (mode === "EXPECT_CONTENT") {
+          if (reContent.test(line)) {
+            mode = "CONTENT";
+          } else if (line.trim() === "") {
+            continue;
+          } else {
+            parseErrors.push({
+              ja: `行 ${lineNo}: <#CONTENT#> が見つかりません（パッチ #${current.id} RENAME）`,
+              en: `Line ${lineNo}: Missing <#CONTENT#> for patch #${current.id} (RENAME)`
+            });
+            current = null;
+            mode = "OUTSIDE";
+          }
+        } else if (mode === "EXPECT_TARGET") {
+          if (reTarget.test(line)) {
+            mode = "TARGET";
+          } else if (line.trim() === "") {
+            continue;
+          } else {
+            parseErrors.push({
+              ja: `行 ${lineNo}: <#TARGET#> が見つかりません（パッチ #${current.id}）`,
+              en: `Line ${lineNo}: Missing <#TARGET#> for patch #${current.id}`
+            });
+            current = null;
+            mode = "OUTSIDE";
+          }
+        } else if (mode === "TARGET") {
+          if (reContent.test(line)) {
+            mode = "CONTENT";
+          } else if (reEnd.test(line)) {
+            if (current.type === "DELETE") {
+              patches.push(current);
+            } else {
+              parseErrors.push({
+                ja: `行 ${lineNo}: パッチ #${current.id} (${current.type}) に <#CONTENT#> がありません`,
+                en: `Line ${lineNo}: Missing <#CONTENT#> for patch #${current.id} (${current.type})`
+              });
+            }
+            current = null;
+            mode = "OUTSIDE";
+          } else {
+            current.targetLines.push(line);
+          }
+        } else if (mode === "CONTENT") {
+          if (reEnd.test(line)) {
+            patches.push(current);
+            current = null;
+            mode = "OUTSIDE";
+          } else {
+            current.contentLines.push(line);
+          }
+        }
+      }
+
+      if (mode !== "OUTSIDE" && current) {
+        parseErrors.push({
+          ja: `パッチ #${current.id} (${current.type}) が <#END#> で閉じられていません`,
+          en: `Patch #${current.id} (${current.type}) is not closed with <#END#>`
+        });
+      }
+
+      return { patches, parseErrors };
+    }
+
+    /**
+     * テキスト中の完全一致開始位置をすべて取得する
+     * @param {string} text 検索対象テキスト
+     * @param {string} target 検索文字列
+     * @returns {number[]}
+     */
+    function findAllExact(text, target) {
+      const indices = [];
+      let pos = 0;
+      while (true) {
+        const idx = text.indexOf(target, pos);
+        if (idx === -1) break;
+        indices.push(idx);
+        pos = idx + target.length;
+      }
+      return indices;
+    }
+
+    /**
+     * 各行の前後空白を無視（trim）して連続一致する開始行インデックスをすべて取得する
+     * @param {string[]} srcLines 元ファイル行配列
+     * @param {string[]} tgtLines TARGET行配列
+     * @returns {number[]}
+     */
+    function findAllTrimmedLines(srcLines, tgtLines) {
+      const matches = [];
+      const n = tgtLines.length;
+      if (n === 0) return matches;
+      const trimmedTgt = tgtLines.map((l) => l.trim());
+      for (let i = 0; i <= srcLines.length - n; i++) {
+        let ok = true;
+        for (let j = 0; j < n; j++) {
+          if (srcLines[i + j].trim() !== trimmedTgt[j]) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) matches.push(i);
+      }
+      return matches;
+    }
+
+    /**
+     * 単一パッチをテキストへ適用する（完全一致優先、失敗時はオプションでインデント補正一致）
+     * @param {string} text 現在のテキスト（LF正規化済み）
+     * @param {object} patch パッチオブジェクト
+     * @param {boolean} allowFuzzy インデント補正一致を許可するか
+     * @returns {{ ok: boolean, mode?: string, text: string, message: string, enReason?: string }}
+     */
+    function applySinglePatch(text, patch, allowFuzzy) {
+      const target = patch.targetLines.join("\n");
+      const content = patch.contentLines.join("\n");
+      const expected = patch.expectedCount || 1;
+
+      if (target.length === 0) {
+        return {
+          ok: false,
+          text,
+          message: "TARGETが空です",
+          enReason: "TARGET is empty"
+        };
+      }
+
+      // 1. 完全一致で検索（指定数と一致した場合のみ後ろから順に適用）
+      const exactMatches = findAllExact(text, target);
+      if (exactMatches.length === expected) {
+        let nextText = text;
+        for (let i = exactMatches.length - 1; i >= 0; i--) {
+          const idx = exactMatches[i];
+          const end = idx + target.length;
+          const beforeIsBoundary = idx === 0 || nextText[idx - 1] === "\n";
+          const afterIsBoundary = end === nextText.length || nextText[end] === "\n";
+
+          if (patch.type === "REPLACE") {
+            nextText = nextText.slice(0, idx) + content + nextText.slice(end);
+          } else if (patch.type === "INSERT_AFTER") {
+            const insertStr = afterIsBoundary ? "\n" + content : content;
+            nextText = nextText.slice(0, end) + insertStr + nextText.slice(end);
+          } else if (patch.type === "INSERT_BEFORE") {
+            const insertStr = beforeIsBoundary ? content + "\n" : content;
+            nextText = nextText.slice(0, idx) + insertStr + nextText.slice(idx);
+          } else if (patch.type === "DELETE") {
+            if (beforeIsBoundary && nextText[end] === "\n") {
+              nextText = nextText.slice(0, idx) + nextText.slice(end + 1);
+            } else if (idx > 0 && nextText[idx - 1] === "\n" && end === nextText.length) {
+              nextText = nextText.slice(0, idx - 1);
+            } else {
+              nextText = nextText.slice(0, idx) + nextText.slice(end);
+            }
+          }
+        }
+        const msg = expected > 1 ? `完全一致で ${expected} 箇所すべてに適用` : "完全一致で適用";
+        return { ok: true, mode: "exact", text: nextText, message: msg };
+      }
+
+      if (exactMatches.length > 0 && exactMatches.length !== expected) {
+        const jaMsg =
+          expected === 1
+            ? `元ファイル内に同じ箇所が ${exactMatches.length} 箇所あります。TARGETの前後行を増やすか、複数適用なら :${exactMatches.length} を指定してください`
+            : `指定数 ${expected} 箇所に対して、元ファイル内で ${exactMatches.length} 箇所に一致しました`;
+        const enMsg =
+          expected === 1
+            ? `Matched ${exactMatches.length} locations (expected 1); include more surrounding lines in TARGET or specify :${exactMatches.length} for multi-target`
+            : `Matched ${exactMatches.length} locations, but expected ${expected}`;
+        return {
+          ok: false,
+          text,
+          message: jaMsg,
+          enReason: enMsg
+        };
+      }
+
+      // 2. インデント補正一致（行単位trim、後ろから順に適用）
+      if (allowFuzzy) {
+        const srcLines = text.split("\n");
+        const fuzzyMatches = findAllTrimmedLines(srcLines, patch.targetLines);
+        if (fuzzyMatches.length === expected) {
+          const len = patch.targetLines.length;
+          for (let i = fuzzyMatches.length - 1; i >= 0; i--) {
+            const start = fuzzyMatches[i];
+            if (patch.type === "REPLACE") {
+              srcLines.splice(start, len, ...patch.contentLines);
+            } else if (patch.type === "INSERT_AFTER") {
+              srcLines.splice(start + len, 0, ...patch.contentLines);
+            } else if (patch.type === "INSERT_BEFORE") {
+              srcLines.splice(start, 0, ...patch.contentLines);
+            } else if (patch.type === "DELETE") {
+              srcLines.splice(start, len);
+            }
+          }
+          const msg =
+            expected > 1
+              ? `インデント補正一致で ${expected} 箇所すべてに適用`
+              : "インデント補正一致で適用";
+          return {
+            ok: true,
+            mode: "fuzzy",
+            text: srcLines.join("\n"),
+            message: msg
+          };
+        }
+        if (fuzzyMatches.length > 0 && fuzzyMatches.length !== expected) {
+          const jaMsg =
+            expected === 1
+              ? `インデント補正検索で ${fuzzyMatches.length} 箇所に一致しました。TARGETの前後行を増やすか、複数適用なら :${fuzzyMatches.length} を指定してください`
+              : `インデント補正検索で指定数 ${expected} 箇所に対して ${fuzzyMatches.length} 箇所に一致しました`;
+          const enMsg =
+            expected === 1
+              ? `Matched ${fuzzyMatches.length} locations (indent-insensitive, expected 1); include more surrounding lines or specify :${fuzzyMatches.length}`
+              : `Matched ${fuzzyMatches.length} locations (indent-insensitive), but expected ${expected}`;
+          return {
+            ok: false,
+            text,
+            message: jaMsg,
+            enReason: enMsg
+          };
+        }
+      }
+
+      return {
+        ok: false,
+        text,
+        message: "元ファイル内にTARGETと一致する箇所が見つかりませんでした",
+        enReason: "TARGET not found in the original file"
+      };
+    }
+
+    /**
+     * AI修正依頼用の英語エラーレポートを組み立てる（二重改行を一切含めない）
+     * @param {string[]} detailLines エラー詳細行の配列
+     * @param {boolean} isSingle 単一エラー用か
+     * @returns {string}
+     */
+    function buildErrorReport(detailLines, isSingle) {
+      const header = isSingle
+        ? "CRITICAL: You MUST output the fixed patch ONLY as a downloadable .txt file. NEVER output code blocks or plain chat text. Fix ONLY this failed patch in AIPATCH v1 format:"
+        : "CRITICAL: You MUST output the fixed patches ONLY as a downloadable .txt file. NEVER output code blocks or plain chat text. Fix ONLY these failed patches in AIPATCH v1 format:";
+      return [header, ...detailLines]
+        .join("\n")
+        .replace(/\r\n|\r/g, "\n")
+        .split("\n")
+        .filter((line) => line.trim() !== "")
+        .join("\n");
+    }
+
+    /**
+     * エラーログアイテムDOM（個別コピーボタン付き）を生成する
+     * @param {string} title 左上タイトル
+     * @param {string} statusText 状態テキスト
+     * @param {string} snippetText 詳細・抜粋テキスト
+     * @param {string} singleReportText このエラー単体のAI報告用英語テキスト
+     * @returns {HTMLDivElement}
+     */
+    function createErrorLogItem(title, statusText, snippetText, singleReportText) {
+      const div = document.createElement("div");
+      div.className = "log-item err";
+
+      const head = document.createElement("div");
+      head.className = "log-head";
+
+      const titleSpan = document.createElement("span");
+      titleSpan.textContent = title;
+
+      const rightWrap = document.createElement("div");
+      rightWrap.className = "log-head-right";
+
+      const statusSpan = document.createElement("span");
+      statusSpan.textContent = `❌ ${statusText}`;
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn-secondary btn-mini";
+      copyBtn.textContent = "このエラーをコピー";
+      copyBtn.addEventListener("click", async () => {
+        const ok = await copyToClipboard(singleReportText);
+        if (ok) {
+          flashCopiedButton(copyBtn);
+        }
+      });
+
+      rightWrap.appendChild(statusSpan);
+      rightWrap.appendChild(copyBtn);
+      head.appendChild(titleSpan);
+      head.appendChild(rightWrap);
+
+      const snippet = document.createElement("div");
+      snippet.className = "log-snippet";
+      snippet.textContent = snippetText;
+
+      div.appendChild(head);
+      div.appendChild(snippet);
+      return div;
+    }
+
+    /**
+     * 適用後コードの構文エラーを検証する（HTML / JS / JSON対応）
+     * @param {string} code 適用後のコード
+     * @param {string} filename ファイル名
+     * @returns {Array<{ ja: string, en: string, snippet: string }>}
+     */
+    function validateCodeSyntax(code, filename) {
+      const errors = [];
+      const lower = (filename || "").toLowerCase();
+      const trimmedHead = code.trimStart();
+      const isJson = /\.json$/i.test(lower);
+      const isJs = /\.(js|mjs|cjs)$/i.test(lower);
+      const isHtml = /\.html?$/i.test(lower) || /^(<!doctype\s+html\b|<html\b)/i.test(trimmedHead);
+
+      if (isJson) {
+        try {
+          JSON.parse(code);
+        } catch (e) {
+          const msg = e && e.message ? e.message : String(e);
+          errors.push({
+            ja: `JSON構文エラー: ${msg}`,
+            en: `JSON syntax error: ${msg}`,
+            snippet: msg
+          });
+        }
+        return errors;
+      }
+
+      if (isJs) {
+        try {
+          new Function(code);
+        } catch (e) {
+          const msg = e && e.message ? e.message : String(e);
+          errors.push({
+            ja: `JavaScript構文エラー: ${msg}`,
+            en: `JavaScript syntax error: ${msg}`,
+            snippet: msg
+          });
+        }
+        return errors;
+      }
+
+      if (isHtml) {
+        const doc = new DOMParser().parseFromString(code, "text/html");
+        const scripts = doc.querySelectorAll("script");
+        const scriptBodies = [];
+        for (const sc of scripts) {
+          if (sc.hasAttribute("src")) continue;
+          const t = (sc.getAttribute("type") || "").trim().toLowerCase();
+          if (t && t !== "text/javascript" && t !== "application/javascript") continue;
+          const body = sc.textContent || "";
+          if (body.trim()) {
+            scriptBodies.push(body);
+          }
+        }
+        if (scriptBodies.length > 0) {
+          try {
+            new Function(scriptBodies.join("\n;\n"));
+          } catch (e) {
+            const msg = e && e.message ? e.message : String(e);
+            errors.push({
+              ja: `適用後の全文にJavaScript構文エラーがあります: ${msg}`,
+              en: `JavaScript syntax error in full output code: ${msg}`,
+              snippet: msg
+            });
+          }
+        }
+      }
+
+      return errors;
+    }
+
+    /**
+     * ファイルダウンロードを実行する（オプション有効時はクリップボードへもコピー）
+    /**
+     * ファイルダウンロードを実行する（オプション有効時はクリップボードへもコピー）
+     * @param {string} content 出力テキスト
+     * @param {string} filename ファイル名
+     * @param {string} mime MIMEタイプ
+     */
+    function triggerDownload(content, filename, mime) {
+      if (copyOnDownload.checked) {
+        copyToClipboard(content);
+      }
+      const blob = new Blob([content], { type: mime || "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // 差分適用ボタン（または元ファイルのみ入力時のコードコピー）のクリック処理
+    applyBtn.addEventListener("click", async () => {
+      if (origText.value.length > 0 && patchText.value.trim().length === 0) {
+        const ok = await copyToClipboard(origText.value);
+        if (ok) {
+          flashCopiedButton(applyBtn);
+        }
+        return;
+      }
+      try {
+        const sourceText = origText.value;
+        const useCRLF = /\r\n/.test(sourceText);
+        let working = sourceText.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        const { patches, parseErrors } = parsePatches(patchText.value);
+
+        resultArea.classList.remove("hidden");
+        logList.innerHTML = "";
+        useResultAsOrigBtn.classList.add("hidden");
+        forceDownloadBtn.classList.add("hidden");
+        copyErrorBtn.classList.add("hidden");
+        state.lastErrorReport = "";
+
+        if (patches.length === 0 && parseErrors.length === 0) {
+          summaryEl.className = "summary err";
+          summaryEl.textContent = "有効なパッチブロック（<#PATCH:...#>）が見つかりませんでした。";
+          return;
+        }
+
+        let okCount = 0;
+        let errCount = parseErrors.length;
+        let renamedFilename = "";
+        const failedReports = [];
+
+        // 構文エラーを表示＆記録
+        for (const pe of parseErrors) {
+          const singleDetail = `Syntax error: ${pe.en}`;
+          const singleReport = buildErrorReport([singleDetail], true);
+          const item = createErrorLogItem("構文エラー", "失敗", pe.ja, singleReport);
+          logList.appendChild(item);
+          failedReports.push(singleDetail);
+        }
+
+        // 各パッチを上から順番に適用
+        for (const patch of patches) {
+          if (patch.type === "RENAME") {
+            const candidate = patch.contentLines
+              .map((l) => l.trim())
+              .filter((l) => l.length > 0)[0] || "";
+            if (!candidate || /[\\/:*?"<>|]/.test(candidate)) {
+              errCount++;
+              const reasonJa = candidate
+                ? `ファイル名に使用できない文字が含まれています: ${candidate}`
+                : "RENAMEのファイル名が空です";
+              const reasonEn = candidate
+                ? `Invalid characters in filename: ${candidate}`
+                : "RENAME filename is empty";
+              const singleDetail = `Patch #${patch.id} (RENAME) failed: ${reasonEn}`;
+              const singleReport = buildErrorReport([singleDetail], true);
+              const item = createErrorLogItem(`#${patch.id} [RENAME]`, reasonJa, candidate || "(空)", singleReport);
+              logList.appendChild(item);
+              failedReports.push(singleDetail);
+            } else {
+              renamedFilename = candidate;
+              okCount++;
+              const div = document.createElement("div");
+              div.className = "log-item ok";
+              div.innerHTML = `
+                <div class="log-head">
+                  <span>#${patch.id} [RENAME]</span>
+                  <span>✅ 保存ファイル名を指定</span>
+                </div>
+                <div class="log-snippet">${escapeHtml(candidate)}</div>
+              `;
+              logList.appendChild(div);
+            }
+            continue;
+          }
+
+          const res = applySinglePatch(working, patch, fuzzyIndent.checked);
+          const previewHead = patch.targetLines.slice(0, 2).join("\n");
+          const labelType = patch.expectedCount > 1 ? `${patch.type}:${patch.expectedCount}` : patch.type;
+
+          if (res.ok) {
+            working = res.text;
+            okCount++;
+            const div = document.createElement("div");
+            div.className = res.mode === "fuzzy" ? "log-item warn" : "log-item ok";
+            div.innerHTML = `
+              <div class="log-head">
+                <span>#${patch.id} [${labelType}]</span>
+                <span>✅ ${escapeHtml(res.message)}</span>
+              </div>
+              <div class="log-snippet">${escapeHtml(previewHead)}</div>
+            `;
+            logList.appendChild(div);
+          } else {
+            errCount++;
+            const compactLines = patch.targetLines.filter((l) => l.trim() !== "");
+            const singleDetailLines =
+              compactLines.length > 0
+                ? [`Patch #${patch.id} (${labelType}) failed: ${res.enReason}`, "Failed TARGET:", ...compactLines]
+                : [`Patch #${patch.id} (${labelType}) failed: ${res.enReason}`, "Failed TARGET: (empty)"];
+            const singleReport = buildErrorReport(singleDetailLines, true);
+            const item = createErrorLogItem(
+              `#${patch.id} [${labelType}]`,
+              res.message,
+              previewHead,
+              singleReport
+            );
+            logList.appendChild(item);
+            failedReports.push(...singleDetailLines);
+          }
+        }
+
+        // 改行コードを元ファイルに合わせて復元
+        const finalOutput = useCRLF ? working.replace(/\n/g, "\r\n") : working;
+        state.lastResultText = finalOutput;
+        state.lastRenamedFilename = renamedFilename;
+        previewOutput.value = finalOutput;
+        useResultAsOrigBtn.classList.remove("hidden");
+
+        const { filename, mime } = resolveDownloadMeta(finalOutput, renamedFilename);
+
+        if (errCount === 0 && stopOnSyntaxError.checked) {
+          const syntaxErrors = validateCodeSyntax(finalOutput, filename);
+          for (const se of syntaxErrors) {
+            errCount++;
+            const singleDetail = `Output code syntax check failed: ${se.en}`;
+            const singleReport = buildErrorReport([singleDetail], true);
+            const item = createErrorLogItem("コード構文エラー", se.ja, se.snippet, singleReport);
+            logList.appendChild(item);
+            failedReports.push(singleDetail);
+          }
+        }
+
+        if (errCount === 0) {
+          if (state.explorerMode && state.activeProjectId) {
+            const verName = renamedFilename || filename || `update_${new Date().toLocaleTimeString()}`;
+            await addVersionToProject(state.activeProjectId, verName, finalOutput, mime, true);
+            state.originalName = filename;
+            state.originalMime = mime;
+            origText.value = finalOutput;
+            const kb = calcKb(finalOutput);
+            const lines = countLines(finalOutput);
+            origInfo.textContent = `[プロジェクト: ${state.activeProjectName}] ${verName} (${kb} KB / ${lines} 行)`;
+            clearPatch();
+            summaryEl.className = "summary ok";
+            summaryEl.textContent = `全 ${okCount} 件の差分を適用し、プロジェクト「${state.activeProjectName}」を新バージョン「${verName}」でアップデートしました。`;
+            if (copyOnDownload.checked) {
+              copyToClipboard(finalOutput);
+            }
+          } else {
+            summaryEl.className = "summary ok";
+            summaryEl.textContent = `全 ${okCount} 件の差分を適用しました。「${filename}」をダウンロードします。`;
+            triggerDownload(finalOutput, filename, mime);
+          }
+        } else {
+          summaryEl.className = "summary err";
+          summaryEl.textContent = `成功 ${okCount} 件 / 失敗 ${errCount} 件 — 破損防止のため自動ダウンロードを停止しました。`;
+          if (okCount > 0) {
+            forceDownloadBtn.classList.remove("hidden");
+          }
+          state.lastErrorReport = buildErrorReport(failedReports, false);
+          copyErrorBtn.classList.remove("hidden");
+        }
+      } catch (err) {
+        resultArea.classList.remove("hidden");
+        summaryEl.className = "summary err";
+        summaryEl.textContent = `予期しないエラーが発生しました: ${err && err.message ? err.message : String(err)}`;
+      }
+    });
+
+    // 生成結果を元ファイル欄へ反映（成功・失敗問わず利用可能）
+    useResultAsOrigBtn.addEventListener("click", () => {
+      const resultText = state.lastResultText;
+      const { filename, mime } = resolveDownloadMeta(resultText, state.lastRenamedFilename);
+      if (state.lastRenamedFilename) {
+        state.originalName = filename;
+        state.originalMime = mime;
+      }
+      origText.value = resultText;
+      origInput.value = "";
+      const kb = calcKb(resultText);
+      const lines = countLines(resultText);
+      if (state.originalName) {
+        origInfo.textContent = `${state.originalName} (${kb} KB / ${lines} 行)`;
+      } else {
+        origInfo.textContent = `直接入力 (${kb} KB / ${lines} 行)`;
+      }
+      origInfo.classList.remove("empty");
+      updateOrigDropLabel();
+      clearPatch();
+
+      if (!useResultAsOrigBtn.dataset.originalText) {
+        useResultAsOrigBtn.dataset.originalText = useResultAsOrigBtn.textContent;
+      }
+      if (useResultAsOrigBtn._flashTimer) {
+        clearTimeout(useResultAsOrigBtn._flashTimer);
+      }
+      useResultAsOrigBtn.textContent = "反映しました！";
+      useResultAsOrigBtn.classList.add("btn-copied");
+      useResultAsOrigBtn._flashTimer = setTimeout(() => {
+        useResultAsOrigBtn.textContent = useResultAsOrigBtn.dataset.originalText;
+        useResultAsOrigBtn.classList.remove("btn-copied");
+        useResultAsOrigBtn._flashTimer = null;
+      }, 500);
+    });
+
+    // 成功分のみダウンロード
+    forceDownloadBtn.addEventListener("click", () => {
+      if (state.lastResultText) {
+        const { filename, mime } = resolveDownloadMeta(state.lastResultText, state.lastRenamedFilename);
+        triggerDownload(state.lastResultText, filename, mime);
+      }
+    });
+
+    // すべての失敗内容をAI報告用にコピー
+    copyErrorBtn.addEventListener("click", async () => {
+      const ok = await copyToClipboard(state.lastErrorReport);
+      if (ok) {
+        flashCopiedButton(copyErrorBtn);
+      }
+    });
+
+    // AI指示用プロンプトをコピー（英語・単一改行のみ・.txtファイル専用・<#...#>形式）
+    copySpecBtn.addEventListener("click", async () => {
+      const promptText = [
+        "MANDATORY OUTPUT RULE: You MUST generate the result STRICTLY as a downloadable .txt file ONLY. NEVER output the full file, NEVER use code blocks, NEVER write patch content in plain chat text. If you cannot generate a downloadable .txt file, do NOT output any code or patch text—simply state that you cannot create a .txt file and wait for the user's next prompt.",
+        "Output ONLY the changes in AIPATCH v1 format inside that .txt file.",
+        "Commands:",
+        "1. REPLACE (or REPLACE:N): Replaces TARGET with CONTENT.",
+        "2. INSERT_AFTER (or INSERT_AFTER:N): Inserts CONTENT immediately after TARGET.",
+        "3. INSERT_BEFORE (or INSERT_BEFORE:N): Inserts CONTENT immediately before TARGET.",
+        "4. DELETE (or DELETE:N): Deletes TARGET (omit <#CONTENT#>).",
+        "5. RENAME: Sets the output download filename (omit <#TARGET#>, write only the new filename inside <#CONTENT#>).",
+        "Rules:",
+        "- CRITICAL: Always create and return a downloadable .txt file. Do NOT paste patches in chat or code fences. If you cannot create a .txt file, stop and wait for the next prompt instead of outputting text or code.",
+        "- If aipatch_verifier.py is attached, you MUST run it against the original file and your generated patch to verify 0 errors before returning the final .txt file. If any patch fails, fix it and re-verify until all patches pass.",
+        "- Put every tag (<#PATCH:...#>, <#TARGET#>, <#CONTENT#>, <#END#>) at the start of a line.",
+        "- Do NOT escape characters (write raw code directly without extra backslashes).",
+        "- Without :N, TARGET must match exactly 1 unique location in the original file (include 2-3 surrounding lines if needed).",
+        "- For multi-target edits (changing multiple identical locations at once), append :N (e.g. <#PATCH:REPLACE:2#>) where N is the exact expected match count. The tool verifies the match count equals N before applying to all N locations.",
+        "- Use RENAME to set a concise filename written in the user's language that shows BOTH which code/project is being updated AND the SINGLE biggest/most important change from this update (e.g. for English: game_add_online_match.html, patcher_fix_copy_bug.html; for Japanese: ゲーム_オンライン対戦追加.html, パッチャー_コピー不具合修正.html). Do NOT use version numbers like _v2 or _v3. Even if there are multiple changes, ALWAYS pick only the single biggest change for the filename and never list multiple edits.",
+        "- Patches are applied sequentially from top to bottom.",
+        "- Do NOT change anything unrelated to the requested edits.",
+        "Format examples:",
+        "<#PATCH:RENAME#>",
+        "<#CONTENT#>",
+        "game_add_online_match.html",
+        "<#END#>",
+        "<#PATCH:REPLACE#>",
+        "<#TARGET#>",
+        "  <button id=\"modeBtn\">Old</button>",
+        "<#CONTENT#>",
+        "  <button id=\"modeBtn\">New</button>",
+        "<#END#>",
+        "<#PATCH:REPLACE:2#>",
+        "<#TARGET#>",
+        "  const status = \"ready\";",
+        "<#CONTENT#>",
+        "  const status = \"active\";",
+        "<#END#>",
+        "<#PATCH:INSERT_AFTER#>",
+        "<#TARGET#>",
+        "  <div id=\"menu\">",
+        "<#CONTENT#>",
+        "    <button id=\"onlineBtn\">Online</button>",
+        "<#END#>",
+        "<#PATCH:INSERT_BEFORE#>",
+        "<#TARGET#>",
+        "</body>",
+        "<#CONTENT#>",
+        "<script src=\"app.js\"><\/script>",
+        "<#END#>",
+        "<#PATCH:DELETE#>",
+        "<#TARGET#>",
+        "  console.log(\"debug\");",
+        "<#END#>"
+      ].join("\n");
+      const ok = await copyToClipboard(promptText);
+      if (ok) {
+        flashCopiedButton(copySpecBtn);
+      }
+    });
+
+    // 情報モーダル＆JSダウンロード機能
+    const infoBtn = $("infoBtn");
+    const infoModal = $("infoModal");
+    const closeInfoModalBtn = $("closeInfoModalBtn");
+    const toggleExportChoicesBtn = $("toggleExportChoicesBtn");
+    const exportChoices = $("exportChoices");
+    const downloadSingleInputJsBtn = $("downloadSingleInputJsBtn");
+    const downloadDualInputJsBtn = $("downloadDualInputJsBtn");
+    const downloadVerifierPyBtn = $("downloadVerifierPyBtn");
+
+    function closeInfoModal() {
+      infoModal.classList.add("hidden");
+    }
+
+    infoBtn.addEventListener("click", () => {
+      infoModal.classList.remove("hidden");
+    });
+
+    closeInfoModalBtn.addEventListener("click", closeInfoModal);
+
+    infoModal.addEventListener("click", (e) => {
+      if (e.target === infoModal) {
+        closeInfoModal();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !infoModal.classList.contains("hidden")) {
+        closeInfoModal();
+      }
+    });
+
+    toggleExportChoicesBtn.addEventListener("click", () => {
+      exportChoices.classList.toggle("hidden");
+    });
+
+    /**
+     * スタンドアロン動作するAIPATCH適用コアJS文字列を生成する
+     * @param {"single"|"dual"} mode 1ファイル詰め込み方式 / 通常2ファイル形式
+     * @returns {string}
+     */
+    function buildStandalonePatcherJs(mode) {
+      const coreCode = [
+        parsePatches.toString(),
+        findAllExact.toString(),
+        findAllTrimmedLines.toString(),
+        applySinglePatch.toString(),
+        `function applyAIPatch(originalText, patchText, options) {
+  const allowFuzzy = !options || options.allowFuzzy !== false;
+  const useCRLF = /\\r\\n/.test(originalText);
+  let working = String(originalText).replace(/\\r\\n/g, "\\n").replace(/\\r/g, "\\n");
+  const { patches, parseErrors } = parsePatches(String(patchText || ""));
+  const errors = parseErrors.map((e) => e.ja);
+  let renamedFilename = "";
+  let okCount = 0;
+
+  for (const patch of patches) {
+    if (patch.type === "RENAME") {
+      const candidate = patch.contentLines.map((l) => l.trim()).filter((l) => l.length > 0)[0] || "";
+      if (!candidate || /[\\\\/:*?"<>|]/.test(candidate)) {
+        errors.push(\`Patch #\${patch.id} (RENAME): ファイル名が不正です\`);
+      } else {
+        renamedFilename = candidate;
+        okCount++;
+      }
+      continue;
+    }
+    const res = applySinglePatch(working, patch, allowFuzzy);
+    if (res.ok) {
+      working = res.text;
+      okCount++;
+    } else {
+      errors.push(\`Patch #\${patch.id} (\${patch.type}): \${res.message}\`);
+    }
+  }
+
+  const output = useCRLF ? working.replace(/\\n/g, "\\r\\n") : working;
+  return { ok: errors.length === 0, output, okCount, errors, renamedFilename };
+}`
+      ].join("\n\n");
+
+      if (mode === "single") {
+        return [
+          "/**",
+          " * AIPATCH v1 適用スクリプト（1ファイル詰め込み方式 / iOSショートカット・Actions等向け）",
+          " * ",
+          " * 【使い方】",
+          " * 入力テキストを以下の形式で連結して渡してください：",
+          " * <<<__AIPATCH_ORIG__>>>",
+          " * （元ファイルの中身）",
+          " * <<<__AIPATCH_DIFF__>>>",
+          " * （差分ファイルの中身）",
+          " */",
+          "",
+          coreCode,
+          "",
+          "function runSingleInputAIPatch(combinedText, allowFuzzy = true) {",
+          "  const ORIG_MARKER = '<<<__AIPATCH_ORIG__>>>';",
+          "  const DIFF_MARKER = '<<<__AIPATCH_DIFF__>>>';",
+          "  const raw = String(combinedText || '');",
+          "  const diffIdx = raw.indexOf(DIFF_MARKER);",
+          "  if (diffIdx === -1) {",
+          "    throw new Error('区切り文字 <<<__AIPATCH_DIFF__>>> が見つかりませんでした。');",
+          "  }",
+          "  let origPart = raw.slice(0, diffIdx);",
+          "  const origIdx = origPart.indexOf(ORIG_MARKER);",
+          "  if (origIdx !== -1) {",
+          "    origPart = origPart.slice(origIdx + ORIG_MARKER.length).replace(/^\\r?\\n/, '');",
+          "  }",
+          "  origPart = origPart.replace(/\\r?\\n$/, '');",
+          "  const diffPart = raw.slice(diffIdx + DIFF_MARKER.length).replace(/^\\r?\\n/, '');",
+          "  const result = applyAIPatch(origPart, diffPart, { allowFuzzy });",
+          "  if (!result.ok) {",
+          "    return '【AIPATCH エラー】\\n' + result.errors.join('\\n');",
+          "  }",
+          "  return result.output;",
+          "}",
+          "",
+          "// Actionsアプリ（Transform Text with JavaScript）等で `text` 変数が渡される場合は自動で実行",
+          "if (typeof text !== 'undefined') {",
+          "  runSingleInputAIPatch(text);",
+          "}",
+          ""
+        ].join("\n");
+      }
+
+      return [
+        "/**",
+        " * AIPATCH v1 適用コアモジュール（通常2ファイル形式 / Node.js・Web・GAS等向け）",
+        " * ",
+        " * 【使い方】",
+        " * const res = applyAIPatch(originalText, patchText, { allowFuzzy: true });",
+        " * if (res.ok) { console.log(res.output); } else { console.error(res.errors); }",
+        " */",
+        "",
+        coreCode,
+        "",
+        "// CommonJS (Node.js) 環境向けエクスポート",
+        "if (typeof module !== 'undefined' && module.exports) {",
+        "  module.exports = { parsePatches, applySinglePatch, applyAIPatch };",
+        "}",
+        ""
+      ].join("\n");
+    }
+
+    downloadSingleInputJsBtn.addEventListener("click", () => {
+      const jsCode = buildStandalonePatcherJs("single");
+      triggerDownload(jsCode, "aipatch_single_input.js", "application/javascript;charset=utf-8");
+    });
+
+    downloadDualInputJsBtn.addEventListener("click", () => {
+      const jsCode = buildStandalonePatcherJs("dual");
+      triggerDownload(jsCode, "aipatch_core.js", "application/javascript;charset=utf-8");
+    });
+
+    function buildPythonVerifier() {
+      return [
+        "#!/usr/bin/env python3",
+        "# AIPATCH v1 Self-Verifier for AI (Gemini / Code Interpreter)",
+        "# Usage: python aipatch_verifier.py <original_file> <patch_file>",
+        "import re",
+        "import sys",
+        "",
+        "RE_PATCH_START = re.compile(r'^<#\\s*PATCH\\s*:\\s*(REPLACE|INSERT_AFTER|INSERT_BEFORE|DELETE|RENAME)(?:\\s*:\\s*(\\d+))?\\s*#>\\s*$')",
+        "RE_TARGET = re.compile(r'^<#\\s*TARGET\\s*#>\\s*$')",
+        "RE_CONTENT = re.compile(r'^<#\\s*CONTENT\\s*#>\\s*$')",
+        "RE_END = re.compile(r'^<#\\s*END\\s*#>\\s*$')",
+        "RE_INVALID_FNAME = re.compile(r'[\\\\/:*?\"<>|]')",
+        "",
+        "def parse_patches(raw_text):",
+        "    clean = raw_text.lstrip('\\ufeff').replace('\\r\\n', '\\n').replace('\\r', '\\n')",
+        "    lines = clean.split('\\n')",
+        "    patches = []",
+        "    errors = []",
+        "    mode = 'OUTSIDE'",
+        "    current = None",
+        "    for idx, line in enumerate(lines):",
+        "        line_no = idx + 1",
+        "        if mode == 'OUTSIDE':",
+        "            m = RE_PATCH_START.match(line)",
+        "            if m:",
+        "                ptype = m.group(1)",
+        "                exp = int(m.group(2)) if m.group(2) else 1",
+        "                if ptype != 'RENAME' and exp < 1:",
+        "                    errors.append(f'Line {line_no}: Invalid match count for patch #{len(patches)+1}')",
+        "                    continue",
+        "                current = {'id': len(patches)+1, 'type': ptype, 'expected': exp, 'target': [], 'content': []}",
+        "                mode = 'EXPECT_CONTENT' if ptype == 'RENAME' else 'EXPECT_TARGET'",
+        "        elif mode == 'EXPECT_CONTENT':",
+        "            if RE_CONTENT.match(line):",
+        "                mode = 'CONTENT'",
+        "            elif line.strip() == '':",
+        "                continue",
+        "            else:",
+        "                errors.append(f'Line {line_no}: Missing <#CONTENT#> for patch #{current[\"id\"]} (RENAME)')",
+        "                current, mode = None, 'OUTSIDE'",
+        "        elif mode == 'EXPECT_TARGET':",
+        "            if RE_TARGET.match(line):",
+        "                mode = 'TARGET'",
+        "            elif line.strip() == '':",
+        "                continue",
+        "            else:",
+        "                errors.append(f'Line {line_no}: Missing <#TARGET#> for patch #{current[\"id\"]}')",
+        "                current, mode = None, 'OUTSIDE'",
+        "        elif mode == 'TARGET':",
+        "            if RE_CONTENT.match(line):",
+        "                mode = 'CONTENT'",
+        "            elif RE_END.match(line):",
+        "                if current['type'] == 'DELETE':",
+        "                    patches.append(current)",
+        "                else:",
+        "                    errors.append(f'Line {line_no}: Missing <#CONTENT#> for patch #{current[\"id\"]} ({current[\"type\"]})')",
+        "                current, mode = None, 'OUTSIDE'",
+        "            else:",
+        "                current['target'].append(line)",
+        "        elif mode == 'CONTENT':",
+        "            if RE_END.match(line):",
+        "                patches.append(current)",
+        "                current, mode = None, 'OUTSIDE'",
+        "            else:",
+        "                current['content'].append(line)",
+        "    if mode != 'OUTSIDE' and current:",
+        "        errors.append(f'Patch #{current[\"id\"]} ({current[\"type\"]}) is not closed with <#END#>')",
+        "    return patches, errors",
+        "",
+        "def find_all_exact(text, target):",
+        "    indices = []",
+        "    pos = 0",
+        "    while True:",
+        "        idx = text.find(target, pos)",
+        "        if idx == -1:",
+        "            break",
+        "        indices.append(idx)",
+        "        pos = idx + len(target)",
+        "    return indices",
+        "",
+        "def find_all_trimmed(src_lines, tgt_lines):",
+        "    n = len(tgt_lines)",
+        "    if n == 0:",
+        "        return []",
+        "    t_strip = [l.strip() for l in tgt_lines]",
+        "    matches = []",
+        "    for i in range(len(src_lines) - n + 1):",
+        "        if all(src_lines[i + j].strip() == t_strip[j] for j in range(n)):",
+        "            matches.append(i)",
+        "    return matches",
+        "",
+        "def apply_single(text, patch, allow_fuzzy=True):",
+        "    target = '\\n'.join(patch['target'])",
+        "    content = '\\n'.join(patch['content'])",
+        "    expected = patch['expected']",
+        "    ptype = patch['type']",
+        "    if not target:",
+        "        return False, text, 'TARGET is empty'",
+        "    exact = find_all_exact(text, target)",
+        "    if len(exact) == expected:",
+        "        nxt = text",
+        "        for idx in reversed(exact):",
+        "            end = idx + len(target)",
+        "            b_bound = idx == 0 or nxt[idx - 1] == '\\n'",
+        "            a_bound = end == len(nxt) or nxt[end] == '\\n'",
+        "            if ptype == 'REPLACE':",
+        "                nxt = nxt[:idx] + content + nxt[end:]",
+        "            elif ptype == 'INSERT_AFTER':",
+        "                nxt = nxt[:end] + ('\\n' + content if a_bound else content) + nxt[end:]",
+        "            elif ptype == 'INSERT_BEFORE':",
+        "                nxt = nxt[:idx] + (content + '\\n' if b_bound else content) + nxt[idx:]",
+        "            elif ptype == 'DELETE':",
+        "                if b_bound and end < len(nxt) and nxt[end] == '\\n':",
+        "                    nxt = nxt[:idx] + nxt[end + 1:]",
+        "                elif idx > 0 and nxt[idx - 1] == '\\n' and end == len(nxt):",
+        "                    nxt = nxt[:idx - 1]",
+        "                else:",
+        "                    nxt = nxt[:idx] + nxt[end:]",
+        "        return True, nxt, f'exact ({expected})'",
+        "    if len(exact) > 0:",
+        "        return False, text, f'Matched {len(exact)} locations (expected {expected})'",
+        "    if allow_fuzzy:",
+        "        src_lines = text.split('\\n')",
+        "        fuzzy = find_all_trimmed(src_lines, patch['target'])",
+        "        if len(fuzzy) == expected:",
+        "            tlen = len(patch['target'])",
+        "            for start in reversed(fuzzy):",
+        "                if ptype == 'REPLACE':",
+        "                    src_lines[start:start + tlen] = patch['content']",
+        "                elif ptype == 'INSERT_AFTER':",
+        "                    src_lines[start + tlen:start + tlen] = patch['content']",
+        "                elif ptype == 'INSERT_BEFORE':",
+        "                    src_lines[start:start] = patch['content']",
+        "                elif ptype == 'DELETE':",
+        "                    del src_lines[start:start + tlen]",
+        "            return True, '\\n'.join(src_lines), f'fuzzy ({expected})'",
+        "        if len(fuzzy) > 0:",
+        "            return False, text, f'Matched {len(fuzzy)} locations indent-insensitive (expected {expected})'",
+        "    return False, text, 'TARGET not found'",
+        "",
+        "def verify(orig_text, patch_text, allow_fuzzy=True):",
+        "    working = orig_text.replace('\\r\\n', '\\n').replace('\\r', '\\n')",
+        "    patches, errors = parse_patches(patch_text)",
+        "    if not patches and not errors:",
+        "        return False, ['No valid <#PATCH:...#> blocks found'], working",
+        "    for p in patches:",
+        "        if p['type'] == 'RENAME':",
+        "            cands = [l.strip() for l in p['content'] if l.strip()]",
+        "            if not cands or RE_INVALID_FNAME.search(cands[0]):",
+        "                errors.append(f'Patch #{p[\"id\"]} (RENAME) failed: Invalid or empty filename')",
+        "            continue",
+        "        ok, working, msg = apply_single(working, p, allow_fuzzy)",
+        "        if not ok:",
+        "            errors.append(f'Patch #{p[\"id\"]} ({p[\"type\"]}) failed: {msg}')",
+        "    return len(errors) == 0, errors, working",
+        "",
+        "if __name__ == '__main__':",
+        "    if len(sys.argv) < 3:",
+        "        print('Usage: python aipatch_verifier.py <original_file> <patch_file>')",
+        "        sys.exit(2)",
+        "    with open(sys.argv[1], 'r', encoding='utf-8') as f:",
+        "        orig = f.read()",
+        "    with open(sys.argv[2], 'r', encoding='utf-8') as f:",
+        "        patch = f.read()",
+        "    ok, errs, _ = verify(orig, patch)",
+        "    if ok:",
+        "        print('PASS: All patches applied cleanly with 0 errors.')",
+        "        sys.exit(0)",
+        "    else:",
+        "        print('FAIL:')",
+        "        for e in errs:",
+        "            print(' -', e)",
+        "        sys.exit(1)",
+        ""
+      ].join("\n");
+    }
+
+    downloadVerifierPyBtn.addEventListener("click", () => {
+      const pyCode = buildPythonVerifier();
+      triggerDownload(pyCode, "aipatch_verifier.py", "text/x-python;charset=utf-8");
+    });
+
+    // =========================================================
+    // サイト内エクスプローラー（IndexedDB 永続化・バージョン管理）
+    // =========================================================
+    const explorerModeToggle = $("explorerModeToggle");
+    const openExplorerFromInfoBtn = $("openExplorerFromInfoBtn");
+    const explorerOverlay = $("explorerOverlay");
+    const expBreadcrumb = $("expBreadcrumb");
+    const expList = $("expList");
+    const expNewFolderBtn = $("expNewFolderBtn");
+    const expCloseBtn = $("expCloseBtn");
+
+    const createProjectModal = $("createProjectModal");
+    const closeCreateProjectBtn = $("closeCreateProjectBtn");
+    const cancelCreateProjectBtn = $("cancelCreateProjectBtn");
+    const confirmCreateProjectBtn = $("confirmCreateProjectBtn");
+    const continueWithoutCreateBtn = $("continueWithoutCreateBtn");
+    const newProjFileInput = $("newProjFileInput");
+    const newProjFileStatus = $("newProjFileStatus");
+    const newProjNameInput = $("newProjNameInput");
+    const newProjVerNameInput = $("newProjVerNameInput");
+
+    const versionOverlay = $("versionOverlay");
+    const verOverlayTitle = $("verOverlayTitle");
+    const verCloseBtn = $("verCloseBtn");
+    const verList = $("verList");
+    const verBulkBanner = $("verBulkBanner");
+    const verBulkText = $("verBulkText");
+    const verBulkExecBtn = $("verBulkExecBtn");
+    const verBulkCancelBtn = $("verBulkCancelBtn");
+    const verDeleteProjectBtn = $("verDeleteProjectBtn");
+    const verRenameProjectBtn = $("verRenameProjectBtn");
+    const verBulkDeleteBtn = $("verBulkDeleteBtn");
+    const verBulkArchiveBtn = $("verBulkArchiveBtn");
+    const verBulkDownloadBtn = $("verBulkDownloadBtn");
+    const verAddFileBtn = $("verAddFileBtn");
+    const verAddFileInput = $("verAddFileInput");
+
+    const verActionModal = $("verActionModal");
+    const verActionTitle = $("verActionTitle");
+    const closeVerActionBtn = $("closeVerActionBtn");
+    const verActDownloadBtn = $("verActDownloadBtn");
+    const verActArchiveBtn = $("verActArchiveBtn");
+    const verActRenameBtn = $("verActRenameBtn");
+    const verActDeleteBtn = $("verActDeleteBtn");
+
+    const EXP_STORAGE_KEY = "aipatch_explorerMode";
+    const QUARK_STORAGE_KEY = "aipatch_quarkLevel";
+    const quarkSettingRow = $("quarkSettingRow");
+    const quarkLevelSelect = $("quarkLevelSelect");
+    const quarkBusyOverlay = $("quarkBusyOverlay");
+    const quarkBusyTitle = $("quarkBusyTitle");
+    const quarkBusyPhase = $("quarkBusyPhase");
+    const quarkBusyBar = $("quarkBusyBar");
+    const DB_NAME = "AIPatchExplorerDB";
+    const DB_VERSION = 1;
+    let expDb = null;
+
+    let currentFolderId = "root";
+    let pendingCreateFile = { text: "", name: "", mime: "text/plain;charset=utf-8" };
+    let viewingProjectId = null;
+    let bulkMode = null; // null | "delete" | "archive"
+    let bulkSelectedIds = new Set();
+    let actionTargetVersionId = null;
+
+    function uid() {
+      return Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+    }
+
+    function openExpDB() {
+      if (expDb) return Promise.resolve(expDb);
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("folders")) {
+            db.createObjectStore("folders", { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains("projects")) {
+            db.createObjectStore("projects", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => {
+          expDb = req.result;
+          resolve(expDb);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAll(storeName) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGet(storeName, id) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbPut(storeName, item) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        const req = tx.objectStore(storeName).put(item);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbDelete(storeName, id) {
+      const db = await openExpDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        const req = tx.objectStore(storeName).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function syncQuarkSettingUi() {
+      if (state.explorerMode) {
+        quarkSettingRow.classList.remove("disabled");
+        quarkLevelSelect.disabled = false;
+      } else {
+        quarkSettingRow.classList.add("disabled");
+        quarkLevelSelect.disabled = true;
+      }
+    }
+
+    // エクスプローラーモード＆QUARK設定の復元・切替
+    try {
+      state.explorerMode = localStorage.getItem(EXP_STORAGE_KEY) === "true";
+      explorerModeToggle.checked = state.explorerMode;
+      const savedQ = parseInt(localStorage.getItem(QUARK_STORAGE_KEY) || "0", 10);
+      state.quarkLevel = Number.isFinite(savedQ) && savedQ >= 0 && savedQ <= 5 ? savedQ : 0;
+      quarkLevelSelect.value = String(state.quarkLevel);
+      syncQuarkSettingUi();
+      updateOrigDropLabel();
+      updateApplyButtonState();
+    } catch (e) {}
+
+    explorerModeToggle.addEventListener("change", () => {
+      state.explorerMode = explorerModeToggle.checked;
+      try {
+        localStorage.setItem(EXP_STORAGE_KEY, String(state.explorerMode));
+      } catch (e) {}
+      syncQuarkSettingUi();
+      updateOrigDropLabel();
+      updateApplyButtonState();
+    });
+
+    async function reconvertAllProjectsForQuark(targetLevel) {
+      const projects = await dbGetAll("projects");
+      if (!projects || projects.length === 0) return;
+
+      const enc = new TextEncoder();
+      const dec = new TextDecoder();
+      const title =
+        targetLevel > 0
+          ? `QUARK 一括圧縮中… (Lv.${targetLevel})`
+          : "QUARK 一括展開中…";
+
+      try {
+        for (let i = 0; i < projects.length; i++) {
+          const proj = projects[i];
+          const basePct = i / projects.length;
+          const spanPct = 1 / projects.length;
+
+          // すでに目的の状態ならスキップ
+          if (targetLevel === 0 && !proj.quarkArchive && (!proj.quarkLevel || proj.quarkLevel === 0)) {
+            continue;
+          }
+          if (targetLevel > 0 && proj.quarkArchive && proj.quarkLevel === targetLevel) {
+            continue;
+          }
+
+          showQuarkBusy(
+            title,
+            `(${i + 1}/${projects.length}) ${proj.name} を処理中…`,
+            basePct
+          );
+          await new Promise((r) => setTimeout(r, 20));
+
+          // まず既存アーカイブがあれば展開して全バージョン内容を取得
+          let fullVersions = proj.versions || [];
+          if (proj.quarkArchive) {
+            const decRes = LocalQuark.decompressArchive(
+              new Uint8Array(proj.quarkArchive),
+              (p) => {
+                showQuarkBusy(
+                  title,
+                  `(${i + 1}/${projects.length}) ${proj.name} 展開中…`,
+                  basePct + spanPct * (targetLevel > 0 ? (p.progress || 0) * 0.4 : (p.progress || 0))
+                );
+              }
+            );
+            const map = new Map();
+            for (const f of decRes.files) {
+              map.set(f.path, dec.decode(f.data));
+            }
+            fullVersions = fullVersions.map((v) => ({
+              ...v,
+              content: map.has(v.id) ? map.get(v.id) : (v.content || "")
+            }));
+          }
+
+          const versionsMeta = fullVersions.map((v) => ({
+            id: v.id,
+            name: v.name,
+            mime: v.mime || "text/plain;charset=utf-8",
+            archived: !!v.archived,
+            createdAt: v.createdAt || Date.now(),
+            size: v.content !== undefined ? new Blob([v.content]).size : (v.size || 0),
+            lines: v.content !== undefined ? countLines(v.content) : (v.lines || 0)
+          }));
+
+          if (targetLevel > 0) {
+            const files = fullVersions.map((v) => ({
+              path: v.id,
+              data: enc.encode(v.content || ""),
+              mtime: v.createdAt || Date.now()
+            }));
+            const compRes = LocalQuark.compressArchive(
+              files,
+              { level: targetLevel },
+              (p) => {
+                showQuarkBusy(
+                  title,
+                  `(${i + 1}/${projects.length}) ${proj.name} 圧縮中…`,
+                  basePct + spanPct * (0.4 + (p.progress || 0) * 0.6)
+                );
+              }
+            );
+            await dbPut("projects", {
+              ...proj,
+              quarkLevel: targetLevel,
+              quarkArchive: compRes.archive,
+              versions: versionsMeta
+            });
+          } else {
+            await dbPut("projects", {
+              ...proj,
+              quarkLevel: 0,
+              quarkArchive: null,
+              versions: fullVersions.map((v, idx) => ({
+                ...versionsMeta[idx],
+                content: v.content || ""
+              }))
+            });
+          }
+        }
+        showQuarkBusy(title, "完了しました", 1);
+        await new Promise((r) => setTimeout(r, 150));
+      } finally {
+        hideQuarkBusy();
+      }
+
+      if (!explorerOverlay.classList.contains("hidden")) {
+        await renderExplorer();
+      }
+    }
+
+    quarkLevelSelect.addEventListener("change", async () => {
+      const lv = parseInt(quarkLevelSelect.value, 10);
+      state.quarkLevel = Number.isFinite(lv) && lv >= 0 && lv <= 5 ? lv : 0;
+      try {
+        localStorage.setItem(QUARK_STORAGE_KEY, String(state.quarkLevel));
+      } catch (e) {}
+      if (state.explorerMode) {
+        await reconvertAllProjectsForQuark(state.quarkLevel);
+      }
+    });
+
+    // =========================================================
+    // QUARK (.qrk) 透過圧縮・展開エンジン統合
+    // =========================================================
+    function showQuarkBusy(title, phase, pct) {
+      quarkBusyTitle.textContent = title;
+      quarkBusyPhase.textContent = phase || "";
+      quarkBusyBar.style.width = `${Math.max(2, Math.min(100, Math.round((pct || 0) * 100)))}%`;
+      quarkBusyOverlay.classList.remove("hidden");
+    }
+
+    function hideQuarkBusy() {
+      quarkBusyOverlay.classList.add("hidden");
+    }
+
+    function createQuarkEngine() {
+      'use strict';
+      const MAGIC = [0x51, 0x52, 0x4B, 0x01];
+      const LEVEL_NAMES = ['None', 'Low', 'Medium', 'High', 'Xhigh', 'MAX'];
+      class ByteWriter {
+        constructor(cap = 1024) { this.buf = new Uint8Array(cap); this.len = 0; }
+        ensure(add) {
+          const need = this.len + add;
+          if (need <= this.buf.length) return;
+          let cap = this.buf.length * 2;
+          while (cap < need) cap *= 2;
+          const nb = new Uint8Array(cap);
+          nb.set(this.buf.subarray(0, this.len));
+          this.buf = nb;
+        }
+        push(b) { if (this.len >= this.buf.length) this.ensure(1); this.buf[this.len++] = b & 0xFF; }
+        pushBytes(arr) { this.ensure(arr.length); this.buf.set(arr, this.len); this.len += arr.length; }
+        pushU32LE(v) {
+          this.ensure(4); const b = this.buf;
+          b[this.len++] = v & 0xFF; b[this.len++] = (v >>> 8) & 0xFF;
+          b[this.len++] = (v >>> 16) & 0xFF; b[this.len++] = (v >>> 24) & 0xFF;
+        }
+        pushVarInt(n) {
+          let v = Math.floor(Math.max(0, n));
+          while (v >= 0x80) { this.push((v % 128) | 0x80); v = Math.floor(v / 128); }
+          this.push(v & 0x7F);
+        }
+        toUint8Array() { return this.buf.slice(0, this.len); }
+      }
+      class ByteReader {
+        constructor(u8, offset = 0) { this.buf = u8; this.pos = offset; }
+        readU8() { if (this.pos >= this.buf.length) throw new Error('Unexpected EOF'); return this.buf[this.pos++]; }
+        readU32LE() {
+          if (this.pos + 4 > this.buf.length) throw new Error('Unexpected EOF');
+          const b = this.buf, p = this.pos; this.pos += 4;
+          return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0;
+        }
+        readVarInt() {
+          let res = 0, mult = 1;
+          for (let i = 0; i < 9; i++) {
+            const b = this.readU8(); res += (b & 0x7F) * mult;
+            if ((b & 0x80) === 0) return res; mult *= 128;
+          }
+          throw new Error('Invalid VarInt');
+        }
+        readBytes(len) {
+          if (this.pos + len > this.buf.length) throw new Error('Unexpected EOF');
+          const sub = this.buf.subarray(this.pos, this.pos + len); this.pos += len; return sub;
+        }
+      }
+      const CRC_TABLE = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        CRC_TABLE[i] = c >>> 0;
+      }
+      function crc32Update(crc, u8) {
+        let c = crc ^ 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+      const utf8Enc = new TextEncoder();
+      const utf8Dec = new TextDecoder();
+
+      function computeEntropy(u8) {
+        const n = u8.length; if (n === 0) return 0;
+        const step = n > 65536 ? Math.floor(n / 32768) : 1;
+        const freq = new Uint32Array(256); let cnt = 0;
+        for (let i = 0; i < n; i += step) { freq[u8[i]]++; cnt++; }
+        let h = 0;
+        for (let i = 0; i < 256; i++) if (freq[i] > 0) { const p = freq[i] / cnt; h -= p * Math.log2(p); }
+        return h;
+      }
+      function fastLzEncode(src) {
+        const n = src.length; if (n < 16) return null;
+        const head = new Int32Array(32768).fill(-1);
+        const out = new ByteWriter(n); let anchor = 0, i = 0; const limit = n - 5;
+        while (i < limit) {
+          const v = (src[i] | (src[i + 1] << 8) | (src[i + 2] << 16) | (src[i + 3] << 24)) >>> 0;
+          const h = (Math.imul(v, 2654435761) >>> 17);
+          const ref = head[h]; head[h] = i;
+          if (ref >= 0 && (i - ref) <= 65535 && src[ref] === src[i] && src[ref + 1] === src[i + 1] && src[ref + 2] === src[i + 2] && src[ref + 3] === src[i + 3]) {
+            let mlen = 4; const maxLen = n - i;
+            while (mlen < maxLen && src[ref + mlen] === src[i + mlen]) mlen++;
+            const litLen = i - anchor, mlCode = mlen - 4;
+            out.push(((litLen < 15 ? litLen : 15) << 4) | (mlCode < 15 ? mlCode : 15));
+            if (litLen >= 15) { let rem = litLen - 15; while (rem >= 255) { out.push(255); rem -= 255; } out.push(rem); }
+            if (litLen > 0) out.pushBytes(src.subarray(anchor, i));
+            const off = i - ref; out.push(off & 0xFF); out.push((off >>> 8) & 0xFF);
+            if (mlCode >= 15) { let rem = mlCode - 15; while (rem >= 255) { out.push(255); rem -= 255; } out.push(rem); }
+            i += mlen; anchor = i; if (out.len >= n) return null;
+          } else i++;
+        }
+        const lastLit = n - anchor;
+        out.push((lastLit < 15 ? lastLit : 15) << 4);
+        if (lastLit >= 15) { let rem = lastLit - 15; while (rem >= 255) { out.push(255); rem -= 255; } out.push(rem); }
+        if (lastLit > 0) out.pushBytes(src.subarray(anchor, n));
+        return out.len < n ? out.toUint8Array() : null;
+      }
+      function fastLzDecode(src, expectedLen) {
+        const out = new Uint8Array(expectedLen); let ip = 0, op = 0; const slen = src.length;
+        while (ip < slen) {
+          const tok = src[ip++]; let litLen = tok >>> 4;
+          if (litLen === 15) { let b; do { b = src[ip++]; litLen += b; } while (b === 255); }
+          if (litLen > 0) { out.set(src.subarray(ip, ip + litLen), op); ip += litLen; op += litLen; }
+          if (ip >= slen) break;
+          const off = src[ip] | (src[ip + 1] << 8); ip += 2;
+          let mlen = (tok & 0x0F) + 4;
+          if ((tok & 0x0F) === 15) { let b; do { b = src[ip++]; mlen += b; } while (b === 255); }
+          let ref = op - off; for (let k = 0; k < mlen; k++) out[op++] = out[ref++];
+        }
+        if (op !== expectedLen) throw new Error('FAST_LZ decode mismatch');
+        return out;
+      }
+      function ransEncodeBytes(data) {
+        const n = data.length; const w = new ByteWriter(n + 128); w.pushVarInt(n);
+        if (n === 0) return w.toUint8Array();
+        const M = 4096, RANS_L = 1 << 22; const counts = new Uint32Array(256);
+        for (let i = 0; i < n; i++) counts[data[i]]++;
+        const nz = []; for (let s = 0; s < 256; s++) if (counts[s] > 0) nz.push(s);
+        if (nz.length === 1) { w.push(1); w.push(nz[0]); return w.toUint8Array(); }
+        const F = new Uint16Array(256); let used = 0;
+        for (let k = 0; k < nz.length; k++) { const s = nz[k]; const f = Math.max(1, Math.floor((counts[s] * M) / n)); F[s] = f; used += f; }
+        let diff = M - used;
+        if (diff > 0) { let best = nz[0]; for (let k = 1; k < nz.length; k++) if (counts[nz[k]] > counts[best]) best = nz[k]; F[best] += diff; }
+        else if (diff < 0) { const sorted = nz.slice().sort((a, b) => F[b] - F[a]); let idx = 0; while (diff < 0) { const s = sorted[idx++ % sorted.length]; if (F[s] > 1) { F[s]--; diff++; } } }
+        const C = new Uint16Array(256); let acc = 0; for (let s = 0; s < 256; s++) { C[s] = acc; acc += F[s]; }
+        const rOut = new ByteWriter(n + 16); let x = RANS_L;
+        for (let i = n - 1; i >= 0; i--) {
+          const s = data[i], f = F[s], xMax = f * 262144;
+          while (x >= xMax) { rOut.push(x & 0xFF); x = Math.floor(x / 256); }
+          x = Math.floor(x / f) * M + (x % f) + C[s];
+        }
+        rOut.push(x & 0xFF); rOut.push((x >>> 8) & 0xFF); rOut.push((x >>> 16) & 0xFF); rOut.push((x >>> 24) & 0xFF);
+        const payloadLen = rOut.len;
+        if (payloadLen + 33 + nz.length * 2 >= n) { w.push(0); w.pushBytes(data); return w.toUint8Array(); }
+        w.push(2); const mask = new Uint8Array(32);
+        for (let k = 0; k < nz.length; k++) mask[nz[k] >>> 3] |= (1 << (nz[k] & 7));
+        w.pushBytes(mask); for (let k = 0; k < nz.length; k++) w.pushVarInt(F[nz[k]] - 1);
+        w.pushVarInt(payloadLen); w.ensure(payloadLen);
+        for (let i = payloadLen - 1; i >= 0; i--) w.buf[w.len++] = rOut.buf[i];
+        return w.toUint8Array();
+      }
+      function ransDecodeBytes(reader) {
+        const n = reader.readVarInt(); if (n === 0) return new Uint8Array(0);
+        const mode = reader.readU8();
+        if (mode === 0) return reader.readBytes(n).slice();
+        if (mode === 1) { const b = reader.readU8(); const out = new Uint8Array(n); out.fill(b); return out; }
+        const M = 4096, RANS_L = 1 << 22; const mask = reader.readBytes(32);
+        const F = new Uint16Array(256), C = new Uint16Array(256), slotToSym = new Uint8Array(M);
+        let acc = 0;
+        for (let s = 0; s < 256; s++) {
+          if (mask[s >>> 3] & (1 << (s & 7))) {
+            const f = reader.readVarInt() + 1; F[s] = f; C[s] = acc;
+            for (let k = 0; k < f; k++) slotToSym[acc + k] = s; acc += f;
+          }
+        }
+        const payloadLen = reader.readVarInt(); const stream = reader.readBytes(payloadLen);
+        let x = ((stream[0] << 24) | (stream[1] << 16) | (stream[2] << 8) | stream[3]) >>> 0;
+        let pos = 4; const out = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+          const slot = x & 4095, s = slotToSym[slot]; out[i] = s;
+          x = F[s] * (x >>> 12) + slot - C[s];
+          while (x < RANS_L && pos < payloadLen) x = ((x << 8) | stream[pos++]) >>> 0;
+        }
+        return out;
+      }
+      function distToSlot(dist) {
+        const d = dist - 1; if (d < 4) return { slot: d, extraBits: 0, extraVal: 0 };
+        const msb = 31 - Math.clz32(d); const extraBits = msb - 1;
+        return { slot: (msb << 1) + ((d >>> extraBits) & 1), extraBits, extraVal: d & ((1 << extraBits) - 1) };
+      }
+      function slotToDistBase(slot) {
+        if (slot < 4) return { base: slot + 1, extraBits: 0 };
+        const extraBits = (slot >>> 1) - 1;
+        return { base: ((2 | (slot & 1)) << extraBits) + 1, extraBits };
+      }
+      function lzssRansEncode(src, maxChain = 20) {
+        const n = src.length; if (n < 32) return null;
+        const WIN = 65536, WIN_MASK = WIN - 1, HASH_SIZE = 32768;
+        const head = new Int32Array(HASH_SIZE).fill(-1);
+        const prev = new Int32Array(WIN).fill(-1);
+        const hash3 = (p) => (((src[p] << 10) ^ (src[p + 1] << 5) ^ src[p + 2]) & (HASH_SIZE - 1));
+        const ins = (p) => { if (p + 2 >= n) return; const h = hash3(p); prev[p & WIN_MASK] = head[h]; head[h] = p; };
+        const find = (p, mc) => {
+          if (p + 2 >= n) return { len: 0, dist: 0 };
+          let cur = head[hash3(p)], bestLen = 2, bestDist = 0, steps = 0; const maxLen = Math.min(258, n - p);
+          while (cur >= 0 && p - cur <= WIN && steps < mc) {
+            if (src[cur + bestLen] === src[p + bestLen] && src[cur] === src[p] && src[cur + 1] === src[p + 1] && src[cur + 2] === src[p + 2]) {
+              let l = 3; while (l < maxLen && src[cur + l] === src[p + l]) l++;
+              if (l > bestLen) { bestLen = l; bestDist = p - cur; if (bestLen >= 128) break; }
+            }
+            cur = prev[cur & WIN_MASK]; steps++;
+          }
+          return bestLen >= 3 ? { len: bestLen, dist: bestDist } : { len: 0, dist: 0 };
+        };
+        const cmds = new ByteWriter(n >>> 1), lits = new ByteWriter(n >>> 1), dSlots = new ByteWriter(n >>> 2), ebOut = new ByteWriter(n >>> 2);
+        let bitBuf = 0, bitCnt = 0;
+        const pushBits = (val, bits) => {
+          if (!bits) return; bitBuf |= (val << bitCnt); bitCnt += bits;
+          while (bitCnt >= 8) { ebOut.push(bitBuf & 0xFF); bitBuf >>>= 8; bitCnt -= 8; }
+        };
+        let litRun = 0;
+        const flushLits = () => { while (litRun > 0) { const c = Math.min(128, litRun); cmds.push(c - 1); litRun -= c; } };
+        let i = 0;
+        while (i < n) {
+          let m = find(i, maxChain); ins(i);
+          if (m.len >= 3 && m.len < 64 && i + 1 < n) {
+            const m2 = find(i + 1, maxChain >>> 1);
+            if (m2.len > m.len + 1) { lits.push(src[i++]); litRun++; ins(i); m = m2; }
+          }
+          if (m.len >= 3) {
+            flushLits();
+            if (m.len <= 129) cmds.push(128 + (m.len - 3));
+            else { cmds.push(255); cmds.push(m.len - 130); }
+            const ds = distToSlot(m.dist); dSlots.push(ds.slot); pushBits(ds.extraVal, ds.extraBits);
+            for (let k = 1; k < m.len; k++) ins(i + k);
+            i += m.len;
+          } else { lits.push(src[i++]); litRun++; }
+        }
+        flushLits(); if (bitCnt > 0) ebOut.push(bitBuf & 0xFF);
+        const out = new ByteWriter(n);
+        out.pushBytes(ransEncodeBytes(cmds.toUint8Array()));
+        out.pushBytes(ransEncodeBytes(lits.toUint8Array()));
+        out.pushBytes(ransEncodeBytes(dSlots.toUint8Array()));
+        const eb = ebOut.toUint8Array(); out.pushVarInt(eb.length); out.pushBytes(eb);
+        return out.len < n ? out.toUint8Array() : null;
+      }
+      function lzssRansDecode(src, expectedLen) {
+        const r = new ByteReader(src);
+        const cmds = ransDecodeBytes(r), lits = ransDecodeBytes(r), dSlots = ransDecodeBytes(r);
+        const ebLen = r.readVarInt(), eb = r.readBytes(ebLen);
+        let bitBuf = 0, bitCnt = 0, ebPos = 0;
+        const readBits = (bits) => {
+          if (!bits) return 0;
+          while (bitCnt < bits) { bitBuf |= (ebPos < ebLen ? eb[ebPos++] : 0) << bitCnt; bitCnt += 8; }
+          const val = bitBuf & ((1 << bits) - 1); bitBuf >>>= bits; bitCnt -= bits; return val;
+        };
+        const out = new Uint8Array(expectedLen); let op = 0, lp = 0, dp = 0, cp = 0;
+        while (cp < cmds.length) {
+          const c = cmds[cp++];
+          if (c < 128) { const cnt = c + 1; out.set(lits.subarray(lp, lp + cnt), op); lp += cnt; op += cnt; }
+          else {
+            const mlen = c === 255 ? (130 + cmds[cp++]) : (c - 128 + 3);
+            const info = slotToDistBase(dSlots[dp++]);
+            const dist = info.base + readBits(info.extraBits);
+            let ref = op - dist; for (let k = 0; k < mlen; k++) out[op++] = out[ref++];
+          }
+        }
+        if (op !== expectedLen) throw new Error('LZSS_RANS decode mismatch');
+        return out;
+      }
+
+      function compressArchive(files, options = {}, onProgress = null) {
+        const level = Math.max(0, Math.min(5, options.level ?? 2));
+        if (onProgress) onProgress({ phase: `QUARK Lv.${level} (${LEVEL_NAMES[level]}) 準備中...`, progress: 0.05 });
+        let crc = 0, totalLen = 0;
+        for (const f of files) { totalLen += f.data.length; crc = crc32Update(crc, f.data); }
+        const metaW = new ByteWriter(files.length * 48 + 64);
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const pb = utf8Enc.encode(f.path);
+          metaW.pushVarInt(pb.length); metaW.pushBytes(pb);
+          metaW.pushVarInt(f.data.length); metaW.pushVarInt(f.mtime || Date.now());
+          metaW.pushVarInt(i); metaW.push(0); metaW.pushVarInt(f.data.length);
+        }
+        const metaRaw = metaW.toUint8Array();
+        const solidBuf = new Uint8Array(totalLen);
+        let off = 0;
+        for (const f of files) { solidBuf.set(f.data, off); off += f.data.length; }
+
+        const maxChunk = 512 * 1024;
+        const chunks = [];
+        if (solidBuf.length === 0) chunks.push(new Uint8Array(0));
+        else for (let p = 0; p < solidBuf.length; p += maxChunk) chunks.push(solidBuf.subarray(p, Math.min(solidBuf.length, p + maxChunk)));
+
+        const chainByLv = [0, 0, 20, 48, 96, 160];
+        const encoded = [];
+        for (let ci = 0; ci < chunks.length; ci++) {
+          const ch = chunks[ci];
+          if (onProgress) onProgress({ phase: `QUARK Lv.${level} (${LEVEL_NAMES[level]}) 圧縮中... (${ci + 1}/${chunks.length})`, progress: 0.1 + 0.85 * (ci / chunks.length) });
+          let algoId = 0, payload = ch;
+          if (level >= 1 && ch.length > 0 && computeEntropy(ch) < 7.95) {
+            const f1 = fastLzEncode(ch);
+            if (f1 && f1.length < payload.length) { algoId = 1; payload = f1; }
+            if (level >= 2) {
+              const f2 = lzssRansEncode(ch, chainByLv[level]);
+              if (f2 && f2.length < payload.length) { algoId = 2; payload = f2; }
+            }
+          }
+          encoded.push({ rawLen: ch.length, algoId, payload });
+        }
+
+        const out = new ByteWriter(totalLen + metaRaw.length + 64);
+        out.pushBytes(MAGIC);
+        out.push((level & 7) | 8 | 16);
+        out.pushVarInt(files.length);
+        out.push(0); out.pushVarInt(metaRaw.length); out.pushVarInt(metaRaw.length); out.pushBytes(metaRaw);
+        out.pushVarInt(encoded.length);
+        for (const e of encoded) {
+          out.pushVarInt(e.rawLen); out.pushVarInt(e.payload.length); out.push(e.algoId); out.pushBytes(e.payload);
+        }
+        out.pushU32LE(crc);
+        if (onProgress) onProgress({ phase: '圧縮完了', progress: 1 });
+        return { archive: out.toUint8Array() };
+      }
+
+      function decompressArchive(archiveU8, onProgress = null) {
+        const r = new ByteReader(archiveU8);
+        for (let i = 0; i < 4; i++) if (r.readU8() !== MAGIC[i]) throw new Error('Invalid QUARK archive');
+        const flags = r.readU8();
+        const fileCount = r.readVarInt();
+        const metaMode = r.readU8();
+        const metaRawLen = r.readVarInt();
+        const metaCompLen = r.readVarInt();
+        const metaComp = r.readBytes(metaCompLen);
+        const metaRaw = metaMode === 1 ? lzssRansDecode(metaComp, metaRawLen) : metaComp;
+        const mr = new ByteReader(metaRaw);
+        const metas = []; let totalLen = 0;
+        for (let i = 0; i < fileCount; i++) {
+          const plen = mr.readVarInt(); const path = utf8Dec.decode(mr.readBytes(plen));
+          const origSize = mr.readVarInt(); const mtime = mr.readVarInt();
+          const origIndex = mr.readVarInt(); mr.readU8(); const filteredSize = mr.readVarInt();
+          totalLen += origSize; metas.push({ path, origSize, mtime, origIndex, filteredSize });
+        }
+        const chunkCount = r.readVarInt();
+        const streamBuf = new Uint8Array(totalLen); let sp = 0;
+        for (let ci = 0; ci < chunkCount; ci++) {
+          if (onProgress) onProgress({ phase: `QUARK 展開中... (${ci + 1}/${chunkCount})`, progress: 0.1 + 0.85 * (ci / chunkCount) });
+          const rawLen = r.readVarInt(), compLen = r.readVarInt(), algoId = r.readU8();
+          const payload = r.readBytes(compLen);
+          const dec = algoId === 0 ? payload : (algoId === 1 ? fastLzDecode(payload, rawLen) : lzssRansDecode(payload, rawLen));
+          streamBuf.set(dec, sp); sp += rawLen;
+        }
+        const storedCrc = (flags & 16) ? r.readU32LE() : 0;
+        let calcCrc = 0, fp = 0; const files = [];
+        for (const m of metas) {
+          const data = streamBuf.slice(fp, fp + m.origSize); fp += m.origSize;
+          calcCrc = crc32Update(calcCrc, data);
+          files.push({ path: m.path, data, mtime: m.mtime, origIndex: m.origIndex });
+        }
+        if ((flags & 16) && calcCrc !== storedCrc) throw new Error('QUARK CRC32 mismatch');
+        if (onProgress) onProgress({ phase: '展開完了', progress: 1 });
+        return { files };
+      }
+      return { compressArchive, decompressArchive, LEVEL_NAMES };
+    }
+
+    const LocalQuark = createQuarkEngine();
+
+    function runQuarkTask(taskType, payload, busyTitle) {
+      return new Promise((resolve, reject) => {
+        showQuarkBusy(busyTitle, "処理中…", 0.05);
+        const onProgress = (p) => showQuarkBusy(busyTitle, p.phase || "処理中…", p.progress || 0.5);
+        setTimeout(() => {
+          try {
+            if (taskType === "compress") {
+              const res = LocalQuark.compressArchive(payload.files, payload.options, onProgress);
+              hideQuarkBusy();
+              resolve(res);
+            } else {
+              const res = LocalQuark.decompressArchive(payload.archive, onProgress);
+              hideQuarkBusy();
+              resolve(res);
+            }
+          } catch (err) {
+            hideQuarkBusy();
+            reject(err);
+          }
+        }, 25);
+      });
+    }
+
+    async function saveProjectRecord(project) {
+      const enc = new TextEncoder();
+      const versionsMeta = project.versions.map((v) => ({
+        id: v.id,
+        name: v.name,
+        mime: v.mime || "text/plain;charset=utf-8",
+        archived: !!v.archived,
+        createdAt: v.createdAt || Date.now(),
+        size: v.content !== undefined ? new Blob([v.content]).size : (v.size || 0),
+        lines: v.content !== undefined ? countLines(v.content) : (v.lines || 0)
+      }));
+
+      if (state.explorerMode && state.quarkLevel > 0) {
+        const files = project.versions.map((v) => ({
+          path: v.id,
+          data: enc.encode(v.content || ""),
+          mtime: v.createdAt || Date.now()
+        }));
+        const res = await runQuarkTask(
+          "compress",
+          { files, options: { level: state.quarkLevel } },
+          `QUARK 圧縮中… (Lv.${state.quarkLevel})`
+        );
+        const stored = {
+          ...project,
+          quarkLevel: state.quarkLevel,
+          quarkArchive: res.archive,
+          versions: versionsMeta
+        };
+        await dbPut("projects", stored);
+      } else {
+        const stored = {
+          ...project,
+          quarkLevel: 0,
+          quarkArchive: null,
+          versions: project.versions.map((v, idx) => ({
+            ...versionsMeta[idx],
+            content: v.content || ""
+          }))
+        };
+        await dbPut("projects", stored);
+      }
+    }
+
+    async function loadProjectWithContents(projectId) {
+      const project = await dbGet("projects", projectId);
+      if (!project) return null;
+      if (project.quarkArchive) {
+        const res = await runQuarkTask(
+          "decompress",
+          { archive: new Uint8Array(project.quarkArchive) },
+          "QUARK 展開中…"
+        );
+        const dec = new TextDecoder();
+        const map = new Map();
+        for (const f of res.files) {
+          map.set(f.path, dec.decode(f.data));
+        }
+        return {
+          ...project,
+          versions: project.versions.map((v) => ({
+            ...v,
+            content: map.has(v.id) ? map.get(v.id) : (v.content || "")
+          }))
+        };
+      }
+      return project;
+    }
+
+    openExplorerFromInfoBtn.addEventListener("click", () => {
+      closeInfoModal();
+      openExplorerOverlay();
+    });
+
+    /**
+     * 長押し＆クリック判定ヘルパー（タッチ・マウス両対応）
+     */
+    function bindTapAndLongPress(el, onTap, onLongPress) {
+      let timer = null;
+      let longPressed = false;
+      let moved = false;
+
+      const start = (e) => {
+        if (e.type === "mousedown" && e.button !== 0) return;
+        longPressed = false;
+        moved = false;
+        timer = setTimeout(() => {
+          longPressed = true;
+          onLongPress();
+        }, 550);
+      };
+
+      const cancel = () => {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
+
+      el.addEventListener("touchstart", start, { passive: true });
+      el.addEventListener("touchmove", () => {
+        moved = true;
+        cancel();
+      }, { passive: true });
+      el.addEventListener("touchend", (e) => {
+        cancel();
+        if (!longPressed && !moved) {
+          e.preventDefault();
+          onTap();
+        }
+      });
+
+      el.addEventListener("mousedown", start);
+      el.addEventListener("mouseleave", cancel);
+      el.addEventListener("mouseup", () => {
+        cancel();
+        if (!longPressed) {
+          onTap();
+        }
+      });
+
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        cancel();
+        onLongPress();
+      });
+    }
+
+    async function openExplorerOverlay() {
+      explorerOverlay.classList.remove("hidden");
+      await renderExplorer();
+    }
+
+    expCloseBtn.addEventListener("click", () => {
+      explorerOverlay.classList.add("hidden");
+    });
+
+    expNewFolderBtn.addEventListener("click", async () => {
+      const name = prompt("新しいフォルダ名を入力してください");
+      if (!name || !name.trim()) return;
+      await dbPut("folders", {
+        id: uid(),
+        name: name.trim(),
+        parentId: currentFolderId,
+        createdAt: Date.now()
+      });
+      await renderExplorer();
+    });
+
+    async function renderExplorer() {
+      const folders = await dbGetAll("folders");
+      const projects = await dbGetAll("projects");
+
+      // パンくずリスト構築
+      const chain = [];
+      let cur = currentFolderId;
+      while (cur !== "root") {
+        const f = folders.find((x) => x.id === cur);
+        if (!f) break;
+        chain.unshift(f);
+        cur = f.parentId;
+      }
+
+      expBreadcrumb.innerHTML = "";
+      const rootBtn = document.createElement("button");
+      rootBtn.className = "exp-crumb-btn";
+      rootBtn.type = "button";
+      rootBtn.textContent = "🏠 ルート";
+      rootBtn.addEventListener("click", () => {
+        currentFolderId = "root";
+        renderExplorer();
+      });
+      expBreadcrumb.appendChild(rootBtn);
+
+      for (const f of chain) {
+        const sep = document.createElement("span");
+        sep.textContent = "/";
+        sep.style.color = "var(--muted)";
+        expBreadcrumb.appendChild(sep);
+
+        const btn = document.createElement("button");
+        btn.className = "exp-crumb-btn";
+        btn.type = "button";
+        btn.textContent = f.name;
+        btn.addEventListener("click", () => {
+          currentFolderId = f.id;
+          renderExplorer();
+        });
+        expBreadcrumb.appendChild(btn);
+      }
+
+      expList.innerHTML = "";
+
+      // 一番上：新しいプロジェクトを作成
+      const createBtn = document.createElement("div");
+      createBtn.className = "exp-item exp-item-new";
+      createBtn.textContent = "＋ 新しいプロジェクトを作成";
+      createBtn.addEventListener("click", () => openCreateProjectModal());
+      expList.appendChild(createBtn);
+
+      // フォルダ一覧
+      const childFolders = folders
+        .filter((f) => f.parentId === currentFolderId)
+        .sort((a, b) => a.name.localeCompare(b.name, "ja"));
+
+      for (const f of childFolders) {
+        const div = document.createElement("div");
+        div.className = "exp-item";
+        div.innerHTML = `
+          <div class="exp-item-main">
+            <div class="exp-item-title">📁 ${escapeHtml(f.name)}</div>
+            <div class="exp-item-meta">フォルダ（長押しで削除）</div>
+          </div>
+        `;
+        bindTapAndLongPress(
+          div,
+          () => {
+            currentFolderId = f.id;
+            renderExplorer();
+          },
+          async () => {
+            if (confirm(`フォルダ「${f.name}」を削除しますか？（中のプロジェクトはルートへ移動します）`)) {
+              for (const p of projects) {
+                if (p.folderId === f.id) {
+                  p.folderId = "root";
+                  await dbPut("projects", p);
+                }
+              }
+              for (const sf of folders) {
+                if (sf.parentId === f.id) {
+                  sf.parentId = "root";
+                  await dbPut("folders", sf);
+                }
+              }
+              await dbDelete("folders", f.id);
+              renderExplorer();
+            }
+          }
+        );
+        expList.appendChild(div);
+      }
+
+      // プロジェクト一覧
+      const childProjects = projects
+        .filter((p) => (p.folderId || "root") === currentFolderId)
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      const formatBytes = (bytes) => {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      };
+
+      const formatProjectStorage = (proj) => {
+        const rawBytes = (proj.versions || []).reduce((sum, v) => {
+          if (typeof v.size === "number") return sum + v.size;
+          if (v.content) return sum + new Blob([v.content]).size;
+          return sum;
+        }, 0);
+        const arc = proj.quarkArchive;
+        const compBytes = arc ? (arc.byteLength || arc.length || 0) : 0;
+        if (proj.quarkLevel > 0 && compBytes > 0) {
+          const reduced = rawBytes > 0 ? Math.max(0, (1 - compBytes / rawBytes) * 100).toFixed(1) : "0.0";
+          return `${formatBytes(compBytes)} (${reduced}%減)`;
+        }
+        return formatBytes(rawBytes);
+      };
+
+      for (const p of childProjects) {
+        const activeVer = p.versions.find((v) => v.id === p.activeVersionId) || p.versions[p.versions.length - 1];
+        const verCount = p.versions.length;
+        const storageText = formatProjectStorage(p);
+        const isQuark = p.quarkLevel > 0 && !!(p.quarkArchive && (p.quarkArchive.byteLength || p.quarkArchive.length));
+        const div = document.createElement("div");
+        div.className = "exp-item";
+        div.innerHTML = `
+          <div class="exp-item-main">
+            <div class="exp-item-title">📄 ${escapeHtml(p.name)} <span class="pill">${verCount}件</span> <span class="pill${isQuark ? " pill-quark" : ""}">${escapeHtml(storageText)}</span></div>
+            <div class="exp-item-meta">現在: ${escapeHtml(activeVer ? activeVer.name : "-")}（長押しでバージョン履歴）</div>
+          </div>
+        `;
+        bindTapAndLongPress(
+          div,
+          async () => {
+            const full = await loadProjectWithContents(p.id);
+            if (full) loadProjectIntoEditor(full);
+          },
+          () => openVersionOverlay(p.id)
+        );
+        expList.appendChild(div);
+      }
+    }
+
+    function loadProjectIntoEditor(project) {
+      const activeVer =
+        project.versions.find((v) => v.id === project.activeVersionId) ||
+        project.versions[project.versions.length - 1];
+      if (!activeVer) return;
+
+      state.activeProjectId = project.id;
+      state.activeProjectName = project.name;
+      state.originalName = activeVer.name;
+      state.originalMime = activeVer.mime || "text/plain;charset=utf-8";
+      origText.value = activeVer.content;
+      const kb = calcKb(activeVer.content);
+      const lines = countLines(activeVer.content);
+      origInfo.textContent = `[プロジェクト: ${project.name}] ${activeVer.name} (${kb} KB / ${lines} 行)`;
+      origInfo.classList.remove("empty");
+      updateOrigDropLabel();
+      updateApplyButtonState();
+      explorerOverlay.classList.add("hidden");
+    }
+
+    // 新しいプロジェクト作成モーダル
+    function openCreateProjectModal() {
+      pendingCreateFile = { text: "", name: "", mime: "text/plain;charset=utf-8" };
+      newProjFileInput.value = "";
+      newProjFileStatus.textContent = "未選択";
+      newProjFileStatus.classList.add("empty");
+      newProjNameInput.value = "";
+      newProjVerNameInput.value = "";
+      confirmCreateProjectBtn.disabled = true;
+      continueWithoutCreateBtn.disabled = true;
+      createProjectModal.classList.remove("hidden");
+    }
+
+    function openCreateProjectModalWithFile(file) {
+      openCreateProjectModal();
+      loadFileForCreateModal(file);
+    }
+
+    function loadFileForCreateModal(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result);
+        pendingCreateFile = {
+          text,
+          name: file.name,
+          mime: file.type || "text/plain;charset=utf-8"
+        };
+        const kb = (file.size / 1024).toFixed(1);
+        newProjFileStatus.textContent = `${file.name} (${kb} KB)`;
+        newProjFileStatus.classList.remove("empty");
+        if (!newProjNameInput.value.trim()) {
+          newProjNameInput.value = file.name.replace(/\.[^.]+$/, "");
+        }
+        newProjVerNameInput.value = file.name;
+        confirmCreateProjectBtn.disabled = false;
+        continueWithoutCreateBtn.disabled = false;
+      };
+      reader.readAsText(file, "UTF-8");
+    }
+
+    newProjFileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadFileForCreateModal(e.target.files[0]);
+      }
+    });
+
+    function closeCreateProjectModal() {
+      createProjectModal.classList.add("hidden");
+    }
+
+    closeCreateProjectBtn.addEventListener("click", closeCreateProjectModal);
+    cancelCreateProjectBtn.addEventListener("click", closeCreateProjectModal);
+
+    continueWithoutCreateBtn.addEventListener("click", () => {
+      if (!pendingCreateFile || pendingCreateFile.text === "") return;
+      state.activeProjectId = null;
+      state.activeProjectName = "";
+      state.originalName = pendingCreateFile.name;
+      state.originalMime = pendingCreateFile.mime || "text/plain;charset=utf-8";
+      origText.value = pendingCreateFile.text;
+      const kb = calcKb(pendingCreateFile.text);
+      const lines = countLines(pendingCreateFile.text);
+      origInfo.textContent = `${pendingCreateFile.name} (${kb} KB / ${lines} 行)`;
+      origInfo.classList.remove("empty");
+      updateOrigDropLabel();
+      updateApplyButtonState();
+      closeCreateProjectModal();
+      explorerOverlay.classList.add("hidden");
+    });
+
+    confirmCreateProjectBtn.addEventListener("click", async () => {
+      const projName = newProjNameInput.value.trim() || pendingCreateFile.name || "無題プロジェクト";
+      const verName = newProjVerNameInput.value.trim() || pendingCreateFile.name || "v1.txt";
+      const verId = uid();
+      const project = {
+        id: uid(),
+        name: projName,
+        folderId: currentFolderId,
+        activeVersionId: verId,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        versions: [
+          {
+            id: verId,
+            name: verName,
+            content: pendingCreateFile.text,
+            mime: pendingCreateFile.mime,
+            archived: false,
+            createdAt: Date.now()
+          }
+        ]
+      };
+      await saveProjectRecord(project);
+      closeCreateProjectModal();
+      loadProjectIntoEditor(project);
+    });
+
+    async function addVersionToProject(projectId, verName, content, mime, truncateAfterActive = false) {
+      const project = await loadProjectWithContents(projectId);
+      if (!project) return;
+      if (truncateAfterActive && project.activeVersionId) {
+        const activeIdx = project.versions.findIndex((v) => v.id === project.activeVersionId);
+        if (activeIdx !== -1 && activeIdx < project.versions.length - 1) {
+          project.versions = project.versions.filter((v, idx) => idx <= activeIdx || v.archived);
+        }
+      }
+      const verId = uid();
+      project.versions.push({
+        id: verId,
+        name: verName,
+        content,
+        mime: mime || "text/plain;charset=utf-8",
+        archived: false,
+        createdAt: Date.now()
+      });
+      project.activeVersionId = verId;
+      project.updatedAt = Date.now();
+      await saveProjectRecord(project);
+    }
+
+    // バージョン履歴画面
+    async function openVersionOverlay(projectId) {
+      viewingProjectId = projectId;
+      exitBulkMode();
+      versionOverlay.classList.remove("hidden");
+      await renderVersionList(true);
+    }
+
+    verCloseBtn.addEventListener("click", () => {
+      exitBulkMode();
+      versionOverlay.classList.add("hidden");
+      renderExplorer();
+    });
+
+    function exitBulkMode() {
+      bulkMode = null;
+      bulkSelectedIds.clear();
+      verBulkBanner.classList.add("hidden");
+    }
+
+    async function renderVersionList(scrollToBottom) {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) {
+        versionOverlay.classList.add("hidden");
+        return;
+      }
+      verOverlayTitle.textContent = `${project.name} のバージョン履歴`;
+      verList.innerHTML = "";
+
+      // 下ほど新しい順（古い→新しい）
+      for (let i = 0; i < project.versions.length; i++) {
+        const v = project.versions[i];
+        const isActive = v.id === project.activeVersionId;
+        const isLatest = i === project.versions.length - 1;
+        const isSelected = bulkSelectedIds.has(v.id);
+
+        const div = document.createElement("div");
+        div.className = "exp-item";
+        if (isActive) div.classList.add("active-ver");
+        if (bulkMode && isSelected) div.classList.add("selected-bulk");
+
+        const badges = [];
+        if (isActive) badges.push('<span class="pill pill-ok">現在</span>');
+        if (isLatest) badges.push('<span class="pill">最新</span>');
+        if (v.archived) badges.push('<span class="pill pill-lock">🔒 保管中</span>');
+
+        const dateStr = new Date(v.createdAt).toLocaleString("ja-JP");
+        const verKb = v.content !== undefined ? calcKb(v.content) : ((v.size || 0) / 1024).toFixed(1);
+        const verLines = v.content !== undefined ? countLines(v.content) : (v.lines || 0);
+        div.innerHTML = `
+          <div class="exp-item-main">
+            <div class="exp-item-title">${bulkMode ? (isSelected ? "☑️ " : "⬜ ") : ""}${escapeHtml(v.name)} ${badges.join(" ")}</div>
+            <div class="exp-item-meta">${dateStr} / ${verKb} KB / ${verLines} 行</div>
+          </div>
+        `;
+
+        bindTapAndLongPress(
+          div,
+          async () => {
+            if (bulkMode) {
+              if (bulkMode === "delete" && v.archived) {
+                alert("保管中のバージョンは削除選択できません。先に保管を解除してください。");
+                return;
+              }
+              if (bulkSelectedIds.has(v.id)) {
+                bulkSelectedIds.delete(v.id);
+              } else {
+                bulkSelectedIds.add(v.id);
+              }
+              verBulkText.textContent = `${bulkSelectedIds.size} 件選択中`;
+              renderVersionList(false);
+              return;
+            }
+            // 現在のバージョンをタップした場合はプロジェクト選択と同じくエディタへ読み込んで閉じる
+            if (v.id === project.activeVersionId) {
+              const full = await loadProjectWithContents(project.id);
+              if (full) loadProjectIntoEditor(full);
+              exitBulkMode();
+              versionOverlay.classList.add("hidden");
+              return;
+            }
+            // 別バージョンをタップした場合はそのバージョンへ切り替え（戻す）
+            project.activeVersionId = v.id;
+            await dbPut("projects", project);
+            if (state.activeProjectId === project.id) {
+              const full = await loadProjectWithContents(project.id);
+              if (full) loadProjectIntoEditor(full);
+            }
+            await renderVersionList(false);
+          },
+          () => {
+            if (bulkMode) return;
+            openVersionActionModal(v);
+          }
+        );
+
+        verList.appendChild(div);
+      }
+
+      if (scrollToBottom) {
+        requestAnimationFrame(() => {
+          verList.scrollTop = verList.scrollHeight;
+        });
+      }
+    }
+
+    // バージョン長押しメニュー
+    function openVersionActionModal(version) {
+      actionTargetVersionId = version.id;
+      verActionTitle.textContent = version.name;
+      verActArchiveBtn.textContent = version.archived ? "バージョンの保管を解除" : "バージョンを保管";
+      verActDeleteBtn.disabled = !!version.archived;
+      verActDeleteBtn.textContent = version.archived ? "保管中のため削除不可" : "バージョンを削除";
+      verActionModal.classList.remove("hidden");
+    }
+
+    closeVerActionBtn.addEventListener("click", () => {
+      verActionModal.classList.add("hidden");
+    });
+
+    verActDownloadBtn.addEventListener("click", async () => {
+      const project = await loadProjectWithContents(viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v) return;
+      triggerDownload(v.content, v.name, v.mime || "text/plain;charset=utf-8");
+      verActionModal.classList.add("hidden");
+    });
+
+    verActArchiveBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v) return;
+      v.archived = !v.archived;
+      await dbPut("projects", project);
+      verActionModal.classList.add("hidden");
+      renderVersionList(false);
+    });
+
+    verActRenameBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v) return;
+      const nextName = prompt("新しいバージョン名を入力してください", v.name);
+      if (!nextName || !nextName.trim()) return;
+      v.name = nextName.trim();
+      await dbPut("projects", project);
+      verActionModal.classList.add("hidden");
+      renderVersionList(false);
+    });
+
+    verActDeleteBtn.addEventListener("click", async () => {
+      const project = await loadProjectWithContents(viewingProjectId);
+      if (!project) return;
+      const v = project.versions.find((x) => x.id === actionTargetVersionId);
+      if (!v || v.archived) return;
+      if (project.versions.length <= 1) {
+        alert("最後の1バージョンは削除できません。プロジェクト自体を削除してください。");
+        return;
+      }
+      if (!confirm(`バージョン「${v.name}」を削除しますか？`)) return;
+      project.versions = project.versions.filter((x) => x.id !== v.id);
+      if (project.activeVersionId === v.id) {
+        project.activeVersionId = project.versions[project.versions.length - 1].id;
+      }
+      await saveProjectRecord(project);
+      verActionModal.classList.add("hidden");
+      renderVersionList(false);
+    });
+
+    // 下部固定バー操作
+    verDeleteProjectBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      if (!confirm(`⚠️ 警告：プロジェクト「${project.name}」と全 ${project.versions.length} 件のバージョン履歴を完全に削除します。\nこの操作は取り消せません。本当に削除しますか？`)) {
+        return;
+      }
+      const typed = prompt(`最終確認：削除を実行するにはプロジェクト名「${project.name}」を入力してください`);
+      if (typed !== project.name) {
+        alert("プロジェクト名が一致しないため削除をキャンセルしました。");
+        return;
+      }
+      await dbDelete("projects", project.id);
+      if (state.activeProjectId === project.id) {
+        clearOrig();
+      }
+      versionOverlay.classList.add("hidden");
+      renderExplorer();
+    });
+
+    verRenameProjectBtn.addEventListener("click", async () => {
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+      const nextName = prompt("新しいプロジェクト名を入力してください", project.name);
+      if (!nextName || !nextName.trim()) return;
+      project.name = nextName.trim();
+      await dbPut("projects", project);
+      if (state.activeProjectId === project.id) {
+        state.activeProjectName = project.name;
+      }
+      renderVersionList(false);
+    });
+
+    verBulkDeleteBtn.addEventListener("click", () => {
+      bulkMode = "delete";
+      bulkSelectedIds.clear();
+      verBulkText.textContent = "削除するバージョンを選択（保管中は除外）";
+      verBulkExecBtn.textContent = "選択分を削除";
+      verBulkBanner.classList.remove("hidden");
+      renderVersionList(false);
+    });
+
+    verBulkArchiveBtn.addEventListener("click", () => {
+      bulkMode = "archive";
+      bulkSelectedIds.clear();
+      verBulkText.textContent = "保管するバージョンを選択";
+      verBulkExecBtn.textContent = "選択分を保管";
+      verBulkBanner.classList.remove("hidden");
+      renderVersionList(false);
+    });
+
+    verBulkDownloadBtn.addEventListener("click", () => {
+      bulkMode = "download";
+      bulkSelectedIds.clear();
+      verBulkText.textContent = "ダウンロードするバージョンを選択";
+      verBulkExecBtn.textContent = "選択分をダウンロード";
+      verBulkBanner.classList.remove("hidden");
+      renderVersionList(false);
+    });
+
+    verBulkCancelBtn.addEventListener("click", () => {
+      exitBulkMode();
+      renderVersionList(false);
+    });
+
+    verBulkExecBtn.addEventListener("click", async () => {
+      if (bulkSelectedIds.size === 0) {
+        alert("バージョンが選択されていません。");
+        return;
+      }
+      const project = await dbGet("projects", viewingProjectId);
+      if (!project) return;
+
+      if (bulkMode === "delete") {
+        const full = await loadProjectWithContents(viewingProjectId);
+        if (!full) return;
+        const remaining = full.versions.filter((v) => !bulkSelectedIds.has(v.id) || v.archived);
+        if (remaining.length === 0) {
+          alert("すべてのバージョンを削除することはできません。最低1つは残してください。");
+          return;
+        }
+        if (!confirm(`選択した ${bulkSelectedIds.size} 件のバージョンを削除しますか？`)) return;
+        full.versions = remaining;
+        if (!full.versions.some((v) => v.id === full.activeVersionId)) {
+          full.activeVersionId = full.versions[full.versions.length - 1].id;
+        }
+        await saveProjectRecord(full);
+        exitBulkMode();
+        renderVersionList(false);
+        return;
+      } else if (bulkMode === "archive") {
+        for (const v of project.versions) {
+          if (bulkSelectedIds.has(v.id)) {
+            v.archived = true;
+          }
+        }
+      } else if (bulkMode === "download") {
+        const full = await loadProjectWithContents(viewingProjectId);
+        if (!full) return;
+        const targets = full.versions.filter((v) => bulkSelectedIds.has(v.id));
+        targets.forEach((v, idx) => {
+          setTimeout(() => {
+            triggerDownload(v.content, v.name, v.mime || "text/plain;charset=utf-8");
+          }, idx * 200);
+        });
+        exitBulkMode();
+        renderVersionList(false);
+        return;
+      }
+      await dbPut("projects", project);
+      exitBulkMode();
+      renderVersionList(false);
+    });
+
+    verAddFileBtn.addEventListener("click", () => {
+      verAddFileInput.value = "";
+      verAddFileInput.click();
+    });
+
+    verAddFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        await addVersionToProject(
+          viewingProjectId,
+          file.name,
+          String(reader.result),
+          file.type || "text/plain;charset=utf-8"
+        );
+        renderVersionList(true);
+      };
+      reader.readAsText(file, "UTF-8");
+    });
+  </script>
+</body>
+</html>
