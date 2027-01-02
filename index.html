@@ -3242,14 +3242,36 @@
         .filter((p) => (p.folderId || "root") === currentFolderId)
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
+      const formatBytes = (bytes) => {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      };
+
+      const formatProjectStorage = (proj) => {
+        const rawBytes = (proj.versions || []).reduce((sum, v) => {
+          if (typeof v.size === "number") return sum + v.size;
+          if (v.content) return sum + new Blob([v.content]).size;
+          return sum;
+        }, 0);
+        const arc = proj.quarkArchive;
+        const compBytes = arc ? (arc.byteLength || arc.length || 0) : 0;
+        if (proj.quarkLevel > 0 && compBytes > 0) {
+          const reduced = rawBytes > 0 ? Math.max(0, (1 - compBytes / rawBytes) * 100).toFixed(1) : "0.0";
+          return `${formatBytes(compBytes)} (${reduced}%減)`;
+        }
+        return formatBytes(rawBytes);
+      };
+
       for (const p of childProjects) {
         const activeVer = p.versions.find((v) => v.id === p.activeVersionId) || p.versions[p.versions.length - 1];
         const verCount = p.versions.length;
+        const storageText = formatProjectStorage(p);
         const div = document.createElement("div");
         div.className = "exp-item";
         div.innerHTML = `
           <div class="exp-item-main">
-            <div class="exp-item-title">📄 ${escapeHtml(p.name)} <span class="pill">${verCount}件</span></div>
+            <div class="exp-item-title">📄 ${escapeHtml(p.name)} <span class="pill">${verCount}件</span> <span class="pill">${escapeHtml(storageText)}</span></div>
             <div class="exp-item-meta">現在: ${escapeHtml(activeVer ? activeVer.name : "-")}（長押しでバージョン履歴）</div>
           </div>
         `;
